@@ -1486,21 +1486,61 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
   );
 }
 
+// ═══ Stage ready countdown ═══════════════════════════════════════════════════
+// 連點、閃避這種一進畫面就計時的小關，先給 3 秒看說明，順便把圖片先載好。
+function StageReady({ stage, children }) {
+  const needs = stage?.type==="tap" || stage?.type==="dodge";
+  const [n,setN]=useState(needs?3:0);
+  useEffect(()=>{
+    if(n<=0) return;
+    SFX.countdownBeep(false);
+    const t=setTimeout(()=>setN(x=>x-1),1000);
+    return()=>clearTimeout(t);
+  },[n]);
+  if(n<=0) return children;
+  let title, hint, img=null;
+  if(stage.type==="tap"){
+    const kind=tapKindFor(stage.name||""), ctx=TAP_CONTEXTS[kind]||{};
+    title=ctx.verb||"連點！"; hint=ctx.hint||"點越快越好，停手進度會往下掉"; img=TAP_SUBJECT_IMG[kind]||null;
+  } else {
+    const d=dodgeTextFor(stage.name||""); title=d.title; hint=d.hint;
+  }
+  return (
+    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100dvh",overflow:"hidden",background:"#05060f",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,textAlign:"center",padding:24,boxSizing:"border-box" }}>
+      <StarsBg density={1.2}/>
+      <div style={{ position:"relative",zIndex:2,display:"flex",flexDirection:"column",alignItems:"center" }}>
+        <div style={{ fontSize:12,color:C.inkDim,letterSpacing:2,fontFamily:"monospace",marginBottom:10 }}>{stage.name}</div>
+        {img&&<img src={img} alt="" draggable={false} style={{ width:120,height:120,objectFit:"contain",marginBottom:10 }}/>}
+        <div style={{ fontSize:22,fontWeight:800,marginBottom:6 }}>{title}</div>
+        <div style={{ fontSize:13,color:C.inkDim,marginBottom:18 }}>{hint}</div>
+        <div style={{ fontSize:72,fontWeight:900,color:C.amber,fontFamily:"monospace",lineHeight:1 }}>{n}</div>
+      </div>
+    </div>
+  );
+}
+
 // ═══ Mission result ════════════════════════════════════════════════════════════
 // Each sub-stage contributes score (0 if failed). The big stage passes only if
 // total score reaches ≥60% of the maximum possible — otherwise it fails with no funds.
 const STAGE_MAX_SCORE = { charge:300, tap:420, dodge:420, land:500 };
 const PASS_RATIO = 0.60;
+// 月球是新手關，門檻放寬到 50%；其他星球維持 60%。
+const passRatioFor = (planet)=> planet?.id===0 ? 0.50 : PASS_RATIO;
+// 任務獎金：過關 = 基本 45% + 表現最多 18%；失敗也給基本獎金的兩成當保底。
+const missionFunds = (planet, ratio, passed)=> passed
+  ? Math.round(planet.baseScore*0.45 + ratio*planet.baseScore*0.18)
+  : Math.round(planet.baseScore*0.09);
 function MissionResult({ planet, stages, stageResults, onFinish, onBack }) {
   // Theoretical max = sum of each stage's ceiling.
   const maxScore = stages.reduce((s,st)=>s+(STAGE_MAX_SCORE[st.type]||300), 0);
   const gotScore = stageResults.reduce((s,r)=>s+(r.failed?0:(r.score||0)), 0);
   const ratio = maxScore>0 ? gotScore/maxScore : 0;
   const pct = Math.round(ratio*100);
-  const passed = ratio >= PASS_RATIO;
+  const passRatio = passRatioFor(planet);
+  const passed = ratio >= passRatio;
   // Funds tuned so each rocket tier takes several passes: moon~2 for T2, jupiter~4 for T4.
   // Base reward by planet + a smaller performance bonus. fail = nothing.
-  const funds = passed ? Math.round(planet.baseScore*0.45 + ratio*planet.baseScore*0.18) : 0;
+  const funds = missionFunds(planet, ratio, passed);
   const failed = !passed;
 
   const [missionName,setMissionName]=useState(getPlayerName());
@@ -1529,12 +1569,12 @@ function MissionResult({ planet, stages, stageResults, onFinish, onBack }) {
 
         {/* Overall score ring */}
         <div style={{ fontSize:12,color:failed?C.red:C.green,fontFamily:"monospace",marginBottom:2 }}>
-          總評分 {pct}%　{failed?`(需 ${Math.round(PASS_RATIO*100)}% 才通關)`:"達標！"}
+          總評分 {pct}%　{failed?`(需 ${Math.round(passRatio*100)}% 才通關)`:"達標！"}
         </div>
         <div style={{ width:"100%",height:10,background:"rgba(255,255,255,0.07)",borderRadius:6,overflow:"hidden",margin:"6px 0 4px",position:"relative" }}>
           <div style={{ height:"100%",width:`${pct}%`,background:failed?`linear-gradient(90deg,#E0533B,#B8392A)`:`linear-gradient(90deg,#34D399,#059669)`,borderRadius:6 }}/>
           {/* 60% threshold marker */}
-          <div style={{ position:"absolute",left:`${PASS_RATIO*100}%`,top:-2,bottom:-2,width:2,background:"rgba(255,255,255,0.6)" }}/>
+          <div style={{ position:"absolute",left:`${passRatio*100}%`,top:-2,bottom:-2,width:2,background:"rgba(255,255,255,0.6)" }}/>
         </div>
 
         <div style={{ width:"100%",background:"rgba(255,255,255,0.04)",border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 16px",margin:"12px 0 12px" }}>
@@ -1902,7 +1942,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
 
   return (
     <div style={{ position:"relative",width:"100%",height:"100%" }}>
-      {StageEl}
+      <StageReady key={k} stage={stage}>{StageEl}</StageReady>
       {testBar}
       {itemHintBtn}
       {activeItemBadge}
@@ -2032,7 +2072,7 @@ function PlanetSelect({ onSelect, onBack, funds, rocketId, isPlanetUnlocked, pla
           <div style={{ fontSize:34,filter:unlocked?`drop-shadow(0 0 8px ${p.color})`:"none" }}>{p.emoji}</div>
           <div style={{ flex:1 }}>
             <div style={{ fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:6 }}>{p.name}{p.isBoss&&<span style={{ fontSize:9,background:C.purple,borderRadius:4,padding:"1px 6px" }}>BOSS</span>}{cleared&&<span style={{ fontSize:9,color:C.green }}>✓ 已征服</span>}</div>
-            <div style={{ fontSize:10,color:C.inkDim,marginTop:1,fontFamily:"monospace" }}>{p.stages.length} 段任務 · +${p.baseScore.toLocaleString()}</div>
+            <div style={{ fontSize:10,color:C.inkDim,marginTop:1,fontFamily:"monospace" }}>{p.stages.length} 段任務 · +${missionFunds(p,passRatioFor(p),true).toLocaleString()}~{missionFunds(p,1,true).toLocaleString()}</div>
             {/* Conquest progress toward unlocking the next planet */}
             {unlocked && !cleared && (
               <div style={{ marginTop:5 }}>
