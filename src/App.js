@@ -13,6 +13,15 @@ const ROCKET_SCREEN_Y = GH * 0.62;
 // the whole game flow. Toggle from the home screen. Turn OFF to see real difficulty/effects.
 const TEST = { on: false };
 
+// 以 60fps 為基準的時間倍率：120Hz 螢幕每幀 ≈0.5、60Hz ≈1，讓遊戲速度不受螢幕更新率影響。
+// 暫停或切到背景回來時最多算 3 幀，避免物件瞬間跳太遠。
+function makeFrameClock(){
+  let last=performance.now();
+  return ()=>{ const now=performance.now(); const k=Math.min(3,(now-last)/(1000/60)); last=now; return k; };
+}
+// 「每幀往目標靠近 r」的緩動，換算成跟更新率無關的版本
+const easeK=(r,k)=>1-Math.pow(1-r,k);
+
 const C = {
   bg:"#06060F", border:"rgba(255,255,255,0.07)",
   amber:"#F5A623", amberGlow:"#FF8C00",
@@ -450,15 +459,17 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
       spawnRef.current=setTimeout(spawn,getInterval()*(0.6+Math.random()*0.8));
     };
     spawn();
+    const clk=makeFrameClock();
     const tick=()=>{
       if(doneRef.current)return;
-      rocketXRef.current+=(targetXRef.current-rocketXRef.current)*0.22;
+      const k=clk();
+      rocketXRef.current+=(targetXRef.current-rocketXRef.current)*easeK(0.22,k);
       rocketXRef.current=Math.max(24,Math.min(GW-24,rocketXRef.current));
       setRocketX(rocketXRef.current);
       const rx=rocketXRef.current,ry=ROCKET_SCREEN_Y;
       let hit=false;
       debrisRef.current=debrisRef.current.filter(d=>{
-        d.x+=d.vx; d.y+=d.vy; d.rot+=d.vr;
+        d.x+=d.vx*k; d.y+=d.vy*k; d.rot+=d.vr*k;
         const dx=d.x-rx,dy=d.y-ry,dist=Math.sqrt(dx*dx+dy*dy);
         if(dist<d.size*0.5+22&&!d.hit){ d.hit=true; hit=true; return false; }
         return d.y<GH+60;
@@ -1213,17 +1224,19 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
     };
     spawn();
 
+    const clk=makeFrameClock();
     const tick=()=>{
       if(doneRef.current)return;
+      const k=clk();
       if(pausedRef?.current){ frameRef.current=requestAnimationFrame(tick); return; }
       // Rocket eases toward finger
-      rocketXRef.current += (targetXRef.current - rocketXRef.current)*0.22;
+      rocketXRef.current += (targetXRef.current - rocketXRef.current)*easeK(0.22,k);
       rocketXRef.current=Math.max(24,Math.min(GW-24,rocketXRef.current));
       setRocketX(rocketXRef.current);
       // Move debris, check collisions
       const rx=rocketXRef.current, ry=ROCKET_SCREEN_Y;
       debrisRef.current=debrisRef.current.filter(d=>{
-        d.x+=d.vx; d.y+=d.vy; d.rot+=d.vr;
+        d.x+=d.vx*k; d.y+=d.vy*k; d.rot+=d.vr*k;
         // collision with rocket (rough circle)
         const dx=d.x-rx, dy=d.y-ry, dist=Math.sqrt(dx*dx+dy*dy);
         if(dist < d.size*0.5+24 && !d.hit){
@@ -1361,10 +1374,12 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
     if(phase!=="intro")return;
     SFX.ignition();
     setPhase("landing");
+    const clk=makeFrameClock();
     const tick=()=>{
       if(doneRef.current)return;
+      const k=clk();
       if(pausedRef?.current){ frameRef.current=requestAnimationFrame(tick); return; }
-      markerRef.current+=dirRef.current*SWEEP;
+      markerRef.current+=dirRef.current*SWEEP*k;
       if(markerRef.current>=100){ markerRef.current=100; dirRef.current=-1; }
       if(markerRef.current<=0){ markerRef.current=0; dirRef.current=1; }
       setMarker(markerRef.current);
@@ -1593,7 +1608,8 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
     // 道具：天氣雷達 → 雲速降低 50%
     if(activeItem==="radar") lanesRef.current=lanesRef.current.map(l=>({...l,spd:l.spd*0.5}));
     setLanes([...lanesRef.current]);
-    const slide=()=>{ if(!pausedRef?.current){ lanesRef.current=lanesRef.current.map(l=>{ let off=l.offset+l.spd; const past=l.fromLeft?off>GW+20:off<-GW-20; if(past)off=l.fromLeft?-GW:GW; return{...l,offset:off}; }); } const all=lanesRef.current.every(l=>{ const g=l.gapCenter+l.offset; return Math.abs(g-GW/2)<l.gapW/2-10; }); if(all&&!windowRef.current){ windowRef.current=true; SFX.windowOpen(); } if(!all) windowRef.current=false; setWindowOpen(all); setLanes([...lanesRef.current]); slideRef.current=requestAnimationFrame(slide); };
+    const clk=makeFrameClock();
+    const slide=()=>{ const k=clk(); if(!pausedRef?.current){ lanesRef.current=lanesRef.current.map(l=>{ let off=l.offset+l.spd*k; const past=l.fromLeft?off>GW+20:off<-GW-20; if(past)off=l.fromLeft?-GW:GW; return{...l,offset:off}; }); } const all=lanesRef.current.every(l=>{ const g=l.gapCenter+l.offset; return Math.abs(g-GW/2)<l.gapW/2-10; }); if(all&&!windowRef.current){ windowRef.current=true; SFX.windowOpen(); } if(!all) windowRef.current=false; setWindowOpen(all); setLanes([...lanesRef.current]); slideRef.current=requestAnimationFrame(slide); };
     slideRef.current=requestAnimationFrame(slide);
     return()=>{ cancelAnimationFrame(slideRef.current); };
   },[]);
