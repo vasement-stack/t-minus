@@ -737,6 +737,7 @@ const SMOKE_TINT = {
   4:"#cfe4f0", 5:"#bfe8f5", 6:"#aac4f0", 7:"#f5b870",
 };
 function smokeTint(planetId){ return SMOKE_TINT[planetId] || "#d8dde6"; }
+const LANE_CLOUD_IMGS = ["/assets/cloud_round.png","/assets/cloud_round.png","/assets/cloud_irregular.png","/assets/cloud_irregular-2.png"];
 function CloudStrip({ screenY, gapLeft, gapRight, opacity=1, planetId=0 }) {
   const H=180;                 // tall enough that puffs (r≤50 + jitter + drift) never clip
   const tint=smokeTint(planetId);
@@ -749,6 +750,8 @@ function CloudStrip({ screenY, gapLeft, gapRight, opacity=1, planetId=0 }) {
       dy: Math.random()*22-11,                // vertical jitter (kept small to avoid clipping)
       o: 0.5+Math.random()*0.45,              // opacity
       ph: Math.random()*Math.PI*2,            // drift phase
+      img: LANE_CLOUD_IMGS[Math.floor(Math.random()*LANE_CLOUD_IMGS.length)],
+      flip: Math.random()>.5,
     }));
     puffsRef.current={ left:mk(9), right:mk(9) };
   }
@@ -778,25 +781,12 @@ function CloudStrip({ screenY, gapLeft, gapRight, opacity=1, planetId=0 }) {
   const cy=H/2;
   return (
     <div style={{ position:"absolute",top:screenY-H/2,left:0,width:GW,height:H,pointerEvents:"none",opacity,overflow:"visible" }}>
-      <svg width={GW} height={H} style={{ position:"absolute",inset:0,filter:"blur(1px)",overflow:"visible" }}>
-        <defs>
-          <radialGradient id={`sm-${planetId}`} cx="50%" cy="42%" r="55%">
-            <stop offset="0%" stopColor={tint} stopOpacity="0.95"/>
-            <stop offset="55%" stopColor={tint} stopOpacity="0.6"/>
-            <stop offset="100%" stopColor={tint} stopOpacity="0"/>
-          </radialGradient>
-          <radialGradient id={`sm-core-${planetId}`} cx="50%" cy="45%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.5"/>
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0"/>
-          </radialGradient>
-        </defs>
-        {all.map(p=>(
-          <g key={p.key} transform={`translate(${p.cx},${cy+p.dy+p.drift*4})`}>
-            <circle r={p.r} fill={`url(#sm-${planetId})`} opacity={p.o}/>
-            <circle r={p.r*0.6} fill={`url(#sm-core-${planetId})`} opacity={p.o*0.7}/>
-          </g>
-        ))}
-      </svg>
+      {/* 卡通雲圖（跟火箭、背景同風格），位置與碰撞範圍維持原本的雲團排法 */}
+      {all.map(p=>{ const w=p.r*2.7; return (
+        <img key={p.key} src={p.img} alt="" draggable={false}
+          style={{ position:"absolute",left:p.cx-w/2,top:cy+p.dy+p.drift*4-w/2,width:w,height:w,objectFit:"contain",
+            opacity:Math.min(1,p.o+0.35),transform:p.flip?"scaleX(-1)":"none",filter:`drop-shadow(0 0 6px ${tint}99)`,pointerEvents:"none" }}/>
+      ); })}
     </div>
   );
 }
@@ -1048,9 +1038,12 @@ function Stage2_Booster({ planet, rocket, wear=0, underpowered=false, deficit=0,
     sepStartRef.current=Date.now();
   };
 
+  const [bump,setBump]=useState(false), bumpTimer=useRef(null);
+  useEffect(()=>()=>clearTimeout(bumpTimer.current),[]);
   const tap=()=>{
     if(doneRef.current)return;
     SFX.boosterTap();
+    setBump(true); clearTimeout(bumpTimer.current); bumpTimer.current=setTimeout(()=>setBump(false),80);
     burnRef.current=Math.min(100,burnRef.current+(TEST.on?7:7)); setBurnPct(burnRef.current);
     if(burnRef.current>=100) triggerSeparation(); // check here, before drain can lower it
   };
@@ -1103,13 +1096,11 @@ function Stage2_Booster({ planet, rocket, wear=0, underpowered=false, deficit=0,
       ) : (
         <div style={{ position:"absolute",left:ROCKET_SCREEN_X+(done?0:shakeX),top:ROCKET_SCREEN_Y-70,transform:"translateX(-50%)",zIndex:8,textAlign:"center" }}>
           <img src={TAP_SUBJECT_IMG[KIND]} alt="" draggable={false}
-            style={{ width:130,height:130,objectFit:"contain",filter:`drop-shadow(0 0 ${12+burnPct*0.2}px ${CTX.c1}cc)`,transform:`scale(${done?1.2:1+burnPct/600})`,transition:"transform 0.08s" }}/>
-          {/* work glow pulses brighter as the meter fills */}
-          <div style={{ position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:140,height:140,borderRadius:"50%",background:`radial-gradient(circle, ${CTX.c1}${done?"66":"33"} 0%, transparent 70%)`,opacity:0.4+burnPct/200,zIndex:-1,pointerEvents:"none" }}/>
+            style={{ width:130,height:130,objectFit:"contain",filter:"drop-shadow(0 6px 10px rgba(0,0,0,0.45))",transform:`scale(${done?1.2:bump?1.1:1}) translateY(${bump?-6:0}px)`,transition:"transform 0.08s" }}/>
         </div>
       )}
-      {/* Burn/work glow under subject */}
-      <div style={{ position:"absolute",left:ROCKET_SCREEN_X-30+shakeX,top:ROCKET_SCREEN_Y+30,width:60,height:Math.round(20+burnPct*.6),background:`radial-gradient(ellipse at top, ${CTX.c1}${Math.round((.3+burnPct/200)*99).toString(16).padStart(2,"0")} 0%, transparent 70%)`,filter:"blur(4px)",zIndex:9,pointerEvents:"none" }}/>
+      {/* Burn/work glow under subject（只留給火箭當尾焰） */}
+      {CTX.showRocket && <div style={{ position:"absolute",left:ROCKET_SCREEN_X-30+shakeX,top:ROCKET_SCREEN_Y+30,width:60,height:Math.round(20+burnPct*.6),background:`radial-gradient(ellipse at top, ${CTX.c1}${Math.round((.3+burnPct/200)*99).toString(16).padStart(2,"0")} 0%, transparent 70%)`,filter:"blur(4px)",zIndex:9,pointerEvents:"none" }}/>}
 
       {/* Progress meter */}
       {!done && (
