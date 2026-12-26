@@ -284,7 +284,7 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
   },[tab,selectedPlanet]);
 
   return (
-    <div style={{ background:"#010208",height:"100dvh",maxHeight:"100dvh",fontFamily:"system-ui",color:"#E8EDF2",display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
+    <div style={{ background:"#010208",height:"100%",maxHeight:"100%",fontFamily:"system-ui",color:"#E8EDF2",display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
       <StarsBg density={1.2}/>
       {/* Header */}
       <div style={{ padding:"14px 20px 0",display:"flex",alignItems:"center",gap:10,position:"relative",zIndex:2 }}>
@@ -1286,7 +1286,7 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
     <div ref={containerRef}
       onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
       onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
-      style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100dvh",margin:"0 auto",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",cursor:"grab",touchAction:"none",boxSizing:"border-box",background:`linear-gradient(180deg, ${theme.sky.join(", ")})` }}>
+      style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",margin:"0 auto",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",cursor:"grab",touchAction:"none",boxSizing:"border-box",background:`linear-gradient(180deg, ${theme.sky.join(", ")})` }}>
       <ScrollingStars speed={3.2} density={1.4} tint={theme.star}/>
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.28)",zIndex:30,pointerEvents:"none" }}/>}
 
@@ -1500,7 +1500,7 @@ function StageReady({ stage, children }) {
     const d=dodgeTextFor(stage.name||""); title=d.title; hint=d.hint;
   }
   return (
-    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100dvh",overflow:"hidden",background:"#05060f",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,textAlign:"center",padding:24,boxSizing:"border-box" }}>
+    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",overflow:"hidden",background:"#05060f",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,textAlign:"center",padding:24,boxSizing:"border-box" }}>
       <StarsBg density={1.2}/>
       <div style={{ position:"relative",zIndex:2,display:"flex",flexDirection:"column",alignItems:"center" }}>
         <div style={{ fontSize:12,color:C.inkDim,letterSpacing:2,fontFamily:"monospace",marginBottom:10 }}>{stage.name}</div>
@@ -1555,7 +1555,7 @@ function MissionResult({ planet, rocket, stages, stageResults, onFinish, onBack 
   },[]);
 
   return (
-    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100dvh",overflow:"hidden",background:"#010208",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,padding:24,boxSizing:"border-box",margin:"0 auto" }}>
+    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",overflow:"hidden",background:"#010208",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,padding:24,boxSizing:"border-box",margin:"0 auto" }}>
       <StarsBg density={1.5}/>
       <div style={{ position:"relative",zIndex:2,width:"100%",display:"flex",flexDirection:"column",alignItems:"center" }}>
         <img src={failed?"/assets/badge_fail.png":"/assets/badge_success.png"} alt="" draggable={false}
@@ -2057,7 +2057,7 @@ function PlanetSelect({ onSelect, onBack, funds, rocketId, isPlanetUnlocked, pla
   const nextLocked=maxPlanetCleared+1; // the one currently playable
   const visible=PLANETS.filter(p=> p.id<=nextLocked);
   return (
-    <div style={{ background:"#010407",height:"100dvh",maxHeight:"100dvh",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
+    <div style={{ background:"#010407",height:"100%",maxHeight:"100%",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
       <StarsBg/>
       <div style={{ padding:"14px 20px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:`1px solid ${C.border}`,position:"relative",zIndex:2 }}>
         <button onClick={()=>{ SFX.uiTap(); onBack(); }} style={{ background:"none",border:"none",color:C.inkDim,fontSize:22,cursor:"pointer",padding:0 }}>←</button>
@@ -2116,7 +2116,7 @@ const ITEM_PRICES = { radar:1200, shield:1500, retry:2000, widen:1200, lightning
 
 function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuyItem, inventory={} }) {
   return (
-    <div style={{ background:"#010407",height:"100dvh",maxHeight:"100dvh",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
+    <div style={{ background:"#010407",height:"100%",maxHeight:"100%",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
       <StarsBg/>
       <div style={{ padding:"14px 20px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:`1px solid ${C.border}`,position:"relative",zIndex:2 }}>
         <button onClick={()=>{ SFX.uiTap(); onBack(); }} style={{ background:"none",border:"none",color:C.inkDim,fontSize:22,cursor:"pointer",padding:0 }}>←</button>
@@ -2217,6 +2217,24 @@ function writeSave(data){
 }
 function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
 
+// 遊戲畫面固定以 390×700 設計，這裡算出等比縮放倍率，讓任何螢幕都完整塞得下
+// （矮螢幕縮小、電腦大螢幕最多放大到 1.4 倍）
+function useViewScale(){
+  const calc=()=>{
+    const vv=window.visualViewport;
+    const w=vv?vv.width:window.innerWidth, h=vv?vv.height:window.innerHeight;
+    return Math.min(1.4, w/GW, h/GH);
+  };
+  const [s,setS]=useState(calc);
+  useEffect(()=>{
+    const on=()=>setS(calc());
+    window.addEventListener("resize",on); window.addEventListener("orientationchange",on);
+    window.visualViewport&&window.visualViewport.addEventListener("resize",on);
+    return()=>{ window.removeEventListener("resize",on); window.removeEventListener("orientationchange",on); window.visualViewport&&window.visualViewport.removeEventListener("resize",on); };
+  },[]);
+  return s;
+}
+
 export default function App() {
   const saved = (typeof window!=="undefined") ? loadSave() : null;
   const [screen,setScreen]=useState("home");
@@ -2303,9 +2321,12 @@ export default function App() {
   // Does the player have progress but lack the rocket? (used to nudge upgrade)
   const planetNeedsBetterRocket=(pid)=> (pid===0||pid<=maxPlanetCleared+1) && maxRocket < PLANETS[pid].unlockRocket;
   const currentWear=wearLevel(rocketUses[rocketId]||0);
+  const viewScale=useViewScale();
 
   return (
-    <div style={{ maxWidth:GW,margin:"0 auto",height:"100dvh",overflow:["leaderboard","planets","rnd"].includes(screen)?"auto":"hidden" }} onClick={initAudio}>
+    <div style={{ position:"fixed",inset:0,background:"#06060F",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden" }}>
+    <div style={{ position:"relative",width:GW*viewScale,height:GH*viewScale,flexShrink:0 }}>
+    <div style={{ position:"absolute",top:0,left:0,width:GW,height:GH,transform:`scale(${viewScale})`,transformOrigin:"top left",overflow:["leaderboard","planets","rnd"].includes(screen)?"auto":"hidden" }} onClick={initAudio}>
       {screen==="home"&&<Home onLaunch={()=>setScreen("planets")} onRnD={()=>setScreen("rnd")}
         onSurvival={()=>{ setScreen("survival"); }}
         onLeaderboard={()=>{ setLeaderboardMode("survival"); setLeaderboardPlanet(null); setScreen("leaderboard"); }}
@@ -2338,6 +2359,8 @@ export default function App() {
         onShowLeaderboard={(mode,planet)=>{ setLeaderboardMode(mode); setLeaderboardPlanet(planet||null); setScreen("leaderboard"); }}/>}
       {screen==="leaderboard"&&<LeaderboardPage mode={leaderboardMode} planetId={leaderboardPlanet?.id??0} planetName={leaderboardPlanet?.name||""} onBack={()=>setScreen(leaderboardMode==="survival"&&!leaderboardPlanet?"home":leaderboardPlanet?"planets":"home")}/>}
       
+    </div>
+    </div>
     </div>
   );
 }
