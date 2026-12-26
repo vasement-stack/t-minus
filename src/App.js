@@ -1,7 +1,7 @@
 // T-Minus v6 — with audio
 // Copy audio.js to src/audio.js first, then use this as src/App.js
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, createContext, useContext } from "react";
 import { SFX, Music, initAudio } from "./audio";
 import { uploadSurvivalScore, getSurvivalLeaderboard, uploadMissionScore, getMissionLeaderboard } from "./firebase";
 
@@ -697,14 +697,17 @@ function SmokePlume({ x=GW/2, y=GH-110, intensity=1, spread=1, big=false }) {
   },[x,y,intensity,spread,big]);
   return <canvas ref={ref} style={{ position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none",zIndex:9 }}/>;
 }
+// 每一小關的結果（失敗或過關），給上方進度條上色用
+const StageResultsCtx = createContext([]);
 function StageHUD({ stageIndex, totalStages, planet, score, onBack, stageName }) {
+  const results = useContext(StageResultsCtx);
   return (
     <div style={{ position:"absolute",top:0,left:0,right:0,padding:"10px 16px 8px",background:"linear-gradient(180deg,rgba(0,0,0,0.6),transparent)",display:"flex",alignItems:"center",gap:10,zIndex:20 }}>
       <button onClick={()=>{ Music.stop(); onBack(); }} style={{ background:"none",border:"none",color:"rgba(255,255,255,0.45)",fontSize:20,cursor:"pointer",padding:0 }}>←</button>
       <div style={{ flex:1 }}>
         <div style={{ display:"flex",gap:3,marginBottom:4 }}>
           {Array.from({length:totalStages},(_,i)=>(
-            <div key={i} style={{ flex:1,height:3,borderRadius:2,background:i<stageIndex?"rgba(52,211,153,0.7)":i===stageIndex?C.amber:"rgba(255,255,255,0.12)",transition:"background 0.4s" }}/>
+            <div key={i} style={{ flex:1,height:3,borderRadius:2,background:i<stageIndex?(results[i]?.failed?"rgba(224,83,59,0.8)":"rgba(52,211,153,0.7)"):i===stageIndex?C.amber:"rgba(255,255,255,0.12)",transition:"background 0.4s" }}/>
           ))}
         </div>
         {stageName&&<div style={{ fontSize:11,color:C.ink,fontWeight:700 }}>{stageName}</div>}
@@ -1521,11 +1524,13 @@ const passRatioFor = (planet)=> planet?.id===0 ? 0.50 : PASS_RATIO;
 const missionFunds = (planet, ratio, passed)=> passed
   ? Math.round(planet.baseScore*0.45 + ratio*planet.baseScore*0.18)
   : Math.round(planet.baseScore*0.09);
-function MissionResult({ planet, stages, stageResults, onFinish, onBack }) {
+function MissionResult({ planet, rocket, stages, stageResults, onFinish, onBack }) {
   // Theoretical max = sum of each stage's ceiling.
-  const maxScore = stages.reduce((s,st)=>s+(STAGE_MAX_SCORE[st.type]||300), 0);
+  // 閃避關得分 = 100 + 剩餘 HP×80，HP 上限看火箭等級，所以滿分也照火箭算
+  const stageMax = (st)=> st.type==="dodge" ? 100 + ((rocket?.id ?? 0) + 1)*80 : (STAGE_MAX_SCORE[st.type]||300);
+  const maxScore = stages.reduce((s,st)=>s+stageMax(st), 0);
   const gotScore = stageResults.reduce((s,r)=>s+(r.failed?0:(r.score||0)), 0);
-  const ratio = maxScore>0 ? gotScore/maxScore : 0;
+  const ratio = maxScore>0 ? Math.min(1, gotScore/maxScore) : 0;
   const pct = Math.round(ratio*100);
   const passRatio = passRatioFor(planet);
   const passed = ratio >= passRatio;
@@ -1625,6 +1630,7 @@ function makeLaneSimple(id,planetId,deficit=0){
 }
 
 function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, stageIndex, totalStages, onComplete, onFail, onBack, activeItem=null, pausedRef=null }) {
+  const results = useContext(StageResultsCtx);
   const [phase,setPhase]=useState("wait"), [lanes,setLanes]=useState([]), [windowOpen,setWindowOpen]=useState(false), [flash,setFlash]=useState(false);
   const phaseRef=useRef("wait"), lanesRef=useRef([]), nextId=useRef(0), slideRef=useRef(null), windowRef=useRef(false);
   const lightningActiveRef=useRef(false);
@@ -1680,17 +1686,17 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
       {phase==="wait"&&lanes.map(l=>{ const gl=Math.max(0,l.gapCenter+l.offset-l.gapW/2),gr=Math.min(GW,l.gapCenter+l.offset+l.gapW/2); if(l.type==="lightning")return null; return <CloudStrip key={l.id} screenY={l.laneY} gapLeft={gl} gapRight={gr} planetId={planet.id}/>; })}
       {/* 閃電：planet>=4 才出現，隨機閃現，按發射時若活躍則中雷 */}
       {planet.id>=4&&phase==="wait"&&<LightningStrip key="charge-lt" screenY={GH*0.38} onHit={a=>{ lightningActiveRef.current=a; }}/>}
-      {phase==="wait"&&<div style={{ position:"absolute",left:GW/2,top:GH-176,transform:"translateX(-50%)",zIndex:8 }}>
+      {phase==="wait"&&<div style={{ position:"absolute",left:GW/2,top:GH-200,transform:"translateX(-50%)",zIndex:8 }}>
         <RocketImg rocket={rocket} wear={wear} height={120} glow={windowOpen?16:6}/>
       </div>}
-      {phase==="igniting"&&<><SmokePlume x={GW/2} y={GH-120} intensity={3} spread={2.5} big/><div style={{ position:"absolute",inset:0,zIndex:22,pointerEvents:"none" }}><div style={{ position:"absolute",left:GW/2-40,top:GH-120,width:80,height:60,background:"radial-gradient(ellipse at top, rgba(255,180,40,0.7) 0%, transparent 70%)",filter:"blur(6px)" }}/><div style={{ position:"absolute",left:GW/2,top:GH-176,transform:"translateX(-50%)" }}><RocketImg rocket={rocket} wear={wear} height={120} glow={20}/></div><div style={{ position:"absolute",bottom:90,left:"50%",transform:"translateX(-50%)",fontSize:14,color:C.amber,fontFamily:"monospace",letterSpacing:2,whiteSpace:"nowrap" }}>IGNITION SEQUENCE...</div></div></>}
+      {phase==="igniting"&&<><SmokePlume x={GW/2} y={GH-144} intensity={3} spread={2.5} big/><div style={{ position:"absolute",inset:0,zIndex:22,pointerEvents:"none" }}><div style={{ position:"absolute",left:GW/2-40,top:GH-144,width:80,height:60,background:"radial-gradient(ellipse at top, rgba(255,180,40,0.7) 0%, transparent 70%)",filter:"blur(6px)" }}/><div style={{ position:"absolute",left:GW/2,top:GH-200,transform:"translateX(-50%)" }}><RocketImg rocket={rocket} wear={wear} height={120} glow={20}/></div><div style={{ position:"absolute",bottom:90,left:"50%",transform:"translateX(-50%)",fontSize:14,color:C.amber,fontFamily:"monospace",letterSpacing:2,whiteSpace:"nowrap" }}>IGNITION SEQUENCE...</div></div></>}
       <div style={{ position:"absolute",bottom:0,width:"100%",height:92,background:"linear-gradient(180deg,#0D3321,#061A0F)",borderTop:"2px solid rgba(52,180,80,0.55)",zIndex:6 }}><div style={{ textAlign:"center",paddingTop:10,fontSize:9,color:"rgba(80,180,100,0.5)",letterSpacing:2,fontFamily:"monospace" }}>T-MINUS LAUNCH COMPLEX</div></div>
       <div style={{ position:"absolute",top:0,left:0,right:0,padding:"8px 16px",background:"linear-gradient(180deg,rgba(0,0,0,0.5),transparent)",display:"flex",alignItems:"center",gap:10,zIndex:15 }}>
         <button onClick={()=>{ Music.stop(); onBack(); }} style={{ background:"none",border:"none",color:"rgba(255,255,255,0.45)",fontSize:20,cursor:"pointer",padding:0 }}>←</button>
         <div style={{ flex:1 }}>
           <div style={{ display:"flex",gap:3,marginBottom:4 }}>
             {Array.from({length:totalStages},(_,i)=>(
-              <div key={i} style={{ flex:1,height:3,borderRadius:2,background:i<stageIndex?"rgba(52,211,153,0.7)":i===stageIndex?C.amber:"rgba(255,255,255,0.12)" }}/>
+              <div key={i} style={{ flex:1,height:3,borderRadius:2,background:i<stageIndex?(results[i]?.failed?"rgba(224,83,59,0.8)":"rgba(52,211,153,0.7)"):i===stageIndex?C.amber:"rgba(255,255,255,0.12)" }}/>
             ))}
           </div>
           {stageName&&<div style={{ fontSize:11,color:C.ink,fontWeight:700 }}>{stageName}</div>}
@@ -1704,18 +1710,20 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
         </div>
       )}
       {phase==="wait"&&(
-        <div style={{ position:"absolute",bottom:92,left:0,right:0,padding:"10px 20px 14px",background:"linear-gradient(0deg,rgba(1,4,8,0.88),transparent)",zIndex:10 }}>
-          <div style={{ textAlign:"center",marginBottom:12 }}>
+        <>
+          <div style={{ position:"absolute",top:GH-262,left:0,right:0,textAlign:"center",zIndex:10,pointerEvents:"none" }}>
             <div style={{ fontSize:13,color:windowOpen?C.green:C.amber,fontWeight:700,fontFamily:"monospace",letterSpacing:1 }}>
               {windowOpen?"◉ 路徑淨空 — 安全發射！":"⚠ 雲層擋路 — 發射會撞毀"}
             </div>
-            <div style={{ fontSize:10,color:"rgba(255,255,255,0.3)",marginTop:4 }}>抓準缺口對準中央再發射，撞到雲就失敗</div>
+            <div style={{ fontSize:10,color:"rgba(255,255,255,0.45)",marginTop:4 }}>抓準缺口對準中央再發射，撞到雲就失敗</div>
           </div>
+          <div style={{ position:"absolute",bottom:16,left:20,right:20,zIndex:10 }}>
           <div onClick={handleLaunch} onTouchStart={e=>{e.preventDefault();handleLaunch();}}
             style={{ width:"100%",height:60,background:windowOpen?`linear-gradient(135deg,${C.green},#047857)`:`linear-gradient(135deg,${C.amber},#B8730E)`,border:`1px solid ${windowOpen?"rgba(52,211,153,0.6)":"rgba(245,166,35,0.6)"}`,borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:15,fontWeight:800,color:"white",letterSpacing:2,fontFamily:"monospace",userSelect:"none",WebkitUserSelect:"none",boxShadow:windowOpen?`0 0 22px ${C.green}66`:`0 0 14px ${C.amber}44` }}>
             🚀 發射
           </div>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
@@ -1844,7 +1852,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
     setFailBanner({ stageName: stages[curIdx]?.name||"", reason: reasonStr, hasRetry, curIdx });
   };
 
-  if(showResult) return <MissionResult planet={planet} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
+  if(showResult) return <MissionResult planet={planet} rocket={rocket} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
 
   const stage=stages[stageIdx];
   const k=`${planet.id}-${stageIdx}-${retryKey}`; // retryKey 讓重試卡也能強制 remount
@@ -1933,7 +1941,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
 
   return (
     <div style={{ position:"relative",width:"100%",height:"100%" }}>
-      <StageReady key={k} stage={stage}>{StageEl}</StageReady>
+      <StageResultsCtx.Provider value={stageResults}><StageReady key={k} stage={stage}>{StageEl}</StageReady></StageResultsCtx.Provider>
       {testBar}
       {itemHintBtn}
       {activeItemBadge}
