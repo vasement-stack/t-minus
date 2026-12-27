@@ -4,8 +4,8 @@
 
 ## 一、接手先確認
 
-- 首頁直接進入生存挑戰。星球首勝依序解鎖火箭，火箭 ID 0 至 8 不能重排。舊版已有的研發成果和通關分數由 `src/survival.js` 的 `fleetLevel` 接續。
-- `src/App.js` 管理畫面、任務、存檔與結算。生存護盾由 `src/index.css` 的 `.shield-aura` 畫出柔光，碰撞消耗由 `src/survival.js` 處理。已移除模擬廣告與獎勵。既有道具保留，仍能用遊戲資金購買。
+- 首頁按「準備發射」使用目前火箭進入生存挑戰。點火箭或「選擇火箭」可預覽九艘火箭。按「立即出戰」才保存新選擇，預覽未解鎖機型不會變更存檔。星球首勝依序解鎖火箭，火箭 ID 0 至 8 不能重排。舊版已有的研發成果和通關分數由 `src/survival.js` 的 `fleetLevel` 接續。
+- `src/App.js` 管理畫面、任務、存檔與結算。生存護盾由 `src/index.css` 的 `.shield-aura` 畫出柔光，碰撞消耗由 `src/survival.js` 處理。護盾上限一層，破盾後冷卻 10 秒，選取後下一波不再提供護盾。已移除模擬廣告與獎勵。既有道具保留，仍能用遊戲資金購買。
 - `src/Expedition.js`、`src/MarsField.js`、`src/MoonBase.js` 管理互動任務。新增任務時同步檢查名稱對應和測試。發布前確認 `TEST.on` 關閉。
 - 保持 Create React App 純靜態架構。圖片 WebP、音訊 M4A，路徑以 `/assets/` 開頭。音樂等玩家互動才載入。首頁冷載入上限 10 MB，單檔上限 20 MB。不要加入主機專屬 API、付費服務、新 Firebase 功能或升級 Blaze。
 
