@@ -1,3 +1,4 @@
+import {MoonBase} from "./MoonBase";
 import {act,render,fireEvent,screen} from '@testing-library/react';
 import App,{MissionResult} from './App';
 jest.mock('./firebase',()=>({getMissionLeaderboard:async()=>[]}));
@@ -68,6 +69,8 @@ test('Mars landing accepts one timing input',()=>{
   render(<App/>);
   fireEvent.click(screen.getByText(/準備發射/));
   fireEvent.click(document.querySelector('.go'));
+  expect(screen.getByText(/等待降落指令/)).toBeTruthy();
+  expect(document.querySelector(".ground").style.animationPlayState).toBe("running");
   fireEvent.click(screen.getByText(/開始降落/));
   fireEvent.click(screen.getByText(/對準綠區/));
   expect(screen.getByText('粗糙著陸')).toBeTruthy();
@@ -80,4 +83,28 @@ test.each([[300,/再次挑戰/,945,true,100,'mission'],[0,/返回星圖/,135,fal
  fireEvent.click(screen.getByText(/返回星圖/));
  expect(finish).toHaveBeenCalledTimes(1);
  expect(finish).toHaveBeenCalledWith(funds,passed,pct,destination);
+});
+test('lunar construction requires a valid drop, then deploys and connects once',()=>{
+  jest.useFakeTimers();
+  try{
+    const finish=jest.fn();
+    const {container}=render(<MoonBase Hud={()=>null} onComplete={finish}/>);
+    const field=container.firstChild.firstChild.nextSibling;
+    field.getBoundingClientRect=()=>({left:10,top:20,width:195,height:350});
+    const pointer=(type,x,y)=>fireEvent(field,new MouseEvent(type,{bubbles:true,clientX:10+x/2,clientY:20+y/2}));
+    pointer('pointerdown',97,351);
+    pointer('pointermove',190,315);
+    pointer('pointerup',283,372);
+    pointer('pointerdown',195,515);
+    pointer('pointerup',30,400);
+    expect(screen.queryByLabelText('展開太陽能板')).toBeNull();
+    pointer('pointerdown',195,515);
+    pointer('pointerup',195,337);
+    fireEvent.click(screen.getByLabelText('展開太陽能板'));
+    fireEvent.click(screen.getByLabelText('接通能源'));
+    expect(finish).not.toHaveBeenCalled();
+    act(()=>jest.advanceTimersByTime(2300));
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(finish).toHaveBeenCalledWith({score:420});
+  }finally{jest.useRealTimers()}
 });

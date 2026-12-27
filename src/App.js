@@ -2,6 +2,7 @@
 // Copy audio.js to src/audio.js first, then use this as src/App.js
 
 import { useState, useEffect, useRef, createContext, useContext } from "react";
+import { MoonBase } from "./MoonBase";
 import { MarsField, FIELD_TASKS, FIELD_HELP } from "./MarsField";
 import { SFX, Music, initAudio } from "./audio";
 import { uploadSurvivalScore, getSurvivalLeaderboard, uploadMissionScore, getMissionLeaderboard } from "./firebase";
@@ -248,7 +249,7 @@ function NameInputModal({ onConfirm }) {
         <div style={{ fontSize:16,fontWeight:800,marginBottom:6,color:"#E8EDF2" }}>設定你的暱稱</div>
         <div style={{ fontSize:11,color:"rgba(255,255,255,0.4)",marginBottom:20 }}>排行榜將顯示此名稱</div>
         <input value={name} onChange={e=>setName(e.target.value.slice(0,12))} placeholder="輸入暱稱（最多12字）" maxLength={12}
-          style={{ width:"100%",background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:10,padding:"10px 14px",color:"#E8EDF2",fontSize:14,outline:"none",boxSizing:"border-box",marginBottom:16,fontFamily:"system-ui" }}/>
+          style={{ width:"100%",background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:10,padding:"10px 14px",color:"#E8EDF2",fontSize:16,outline:"none",boxSizing:"border-box",marginBottom:16,fontFamily:"system-ui" }}/>
         <button onClick={()=>{ if(name.trim()){ savePlayerName(name.trim()); onConfirm(name.trim()); } }} disabled={!name.trim()}
           style={{ width:"100%",padding:"13px 0",background:name.trim()?"linear-gradient(135deg,#F5A623,#FF8C00)":"rgba(255,255,255,0.1)",border:"none",borderRadius:12,color:name.trim()?"#000":"rgba(255,255,255,0.3)",fontSize:14,fontWeight:800,cursor:name.trim()?"pointer":"not-allowed" }}>
           確認
@@ -399,7 +400,7 @@ function SurvivalResult({ score,elapsed,wave,rocket,onBack,onRestart,onShowLeade
               <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginBottom:6,fontFamily:"monospace" }}>輸入名字上傳排行榜</div>
               <div style={{ display:"flex",gap:8 }}>
                 <input value={name} onChange={e=>setName(e.target.value.slice(0,12))} placeholder="你的名字" maxLength={12}
-                  style={{ flex:1,background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:8,padding:"8px 10px",color:"#E8EDF2",fontSize:13,outline:"none",fontFamily:"system-ui" }}/>
+                  style={{ flex:1,background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:8,padding:"8px 10px",color:"#E8EDF2",fontSize:16,outline:"none",fontFamily:"system-ui" }}/>
                 <button onClick={doUpload} disabled={!name.trim()||uploading}
                   style={{ padding:"8px 14px",background:name.trim()&&!uploading?"linear-gradient(135deg,#F5A623,#FF8C00)":"rgba(255,255,255,0.1)",border:"none",borderRadius:8,color:name.trim()&&!uploading?"#000":"rgba(255,255,255,0.3)",fontSize:12,fontWeight:800,cursor:name.trim()&&!uploading?"pointer":"not-allowed" }}>
                   {uploading?"...":"立刻留名"}
@@ -696,45 +697,6 @@ function ScrollingStars({ speed=1, density=1, tint="#d7e4f8" }) {
 }
 
 // ─── Decorative floating clouds (background only, no collision) ───────────────
-const CLOUD_IMGS = ["/assets/cloud_round.png","/assets/cloud_elongated.png","/assets/cloud_irregular.png","/assets/cloud_irregular-2.png"];
-function FloatingClouds({ speed=1, count=4 }) {
-  const [clouds,setClouds]=useState([]);
-  const cloudsRef=useRef([]), frame=useRef(null);
-  useEffect(()=>{
-    cloudsRef.current=Array.from({length:count},(_,i)=>({
-      id:i,
-      img:CLOUD_IMGS[Math.floor(Math.random()*CLOUD_IMGS.length)],
-      x:Math.random()*GW,
-      y:Math.random()*GH,
-      w:90+Math.random()*120,
-      spd:0.3+Math.random()*0.7,
-      op:0.12+Math.random()*0.22, // faint, so it doesn't clash with gameplay
-    }));
-    setClouds([...cloudsRef.current]);
-    const tick=()=>{
-      cloudsRef.current=cloudsRef.current.map(c=>{
-        let y=c.y+c.spd*speed;
-        if(y>GH+60){ y=-80; c.x=Math.random()*GW; }
-        return {...c,y};
-      });
-      setClouds([...cloudsRef.current]);
-      frame.current=requestAnimationFrame(tick);
-    };
-    frame.current=requestAnimationFrame(tick);
-    return()=>cancelAnimationFrame(frame.current);
-  },[speed,count]);
-  return (
-    <div style={{ position:"absolute",inset:0,pointerEvents:"none",zIndex:2,overflow:"hidden" }}>
-      {clouds.map(c=>(
-        <img key={c.id} src={c.img} alt="" draggable={false}
-          style={{ position:"absolute",left:c.x-c.w/2,top:c.y,width:c.w,opacity:c.op,filter:"blur(0.3px)" }}/>
-      ))}
-    </div>
-  );
-}
-
-// ─── Smoke plume particle system (engine exhaust / launch billows) ───────────
-// Emits soft grey puffs + warm core. Use during launch and stage transitions.
 function SmokePlume({ x=GW/2, y=GH-110, intensity=1, spread=1, big=false }) {
   const ref=useRef(null), frame=useRef(null), parts=useRef([]);
   useEffect(()=>{
@@ -816,69 +778,15 @@ function makeLane(id, worldY) {
   return { id, worldY, gapCenter, gapW, spd, type:types[Math.floor(Math.random()*types.length)], offset:fromLeft?-GW:GW, fromLeft, passed:false };
 }
 
-// Wall of real cloud PNGs with a gap. Clouds are placed left of gapLeft and
-// right of gapRight; the gap stays clear (collision logic unchanged).
-// Clouds are shown whole (no cropping) and tiled to cover each side.
-// Procedural smoke (rocket-exhaust style) — no images. Each strip fills the area
-// outside the launch gap with soft, billowing puffs that drift slightly.
-// Tint follows the planet so Venus reads yellow-ish, Sun orange, etc.
-const SMOKE_TINT = {
-  0:"#cfd6e0", 1:"#e8b894", 2:"#e8d488", 3:"#e0b890",
-  4:"#cfe4f0", 5:"#bfe8f5", 6:"#aac4f0", 7:"#f5b870",
-};
-function smokeTint(planetId){ return SMOKE_TINT[planetId] || "#d8dde6"; }
-const LANE_CLOUD_IMGS = ["/assets/cloud_round.png","/assets/cloud_round.png","/assets/cloud_irregular.png","/assets/cloud_irregular-2.png"];
-function CloudStrip({ screenY, gapLeft, gapRight, opacity=1, planetId=0 }) {
-  const H=180;                 // tall enough that puffs (r≤50 + jitter + drift) never clip
-  const tint=smokeTint(planetId);
-  // Build a stable set of overlapping puffs for each side (so they don't flicker).
-  const puffsRef=useRef(null);
-  if(puffsRef.current===null){
-    const mk=(n)=>Array.from({length:n},()=>({
-      r: 28+Math.random()*22,                 // puff radius (max ~50)
-      dx: Math.random()*30-15,                // horizontal jitter
-      dy: Math.random()*22-11,                // vertical jitter (kept small to avoid clipping)
-      o: 0.5+Math.random()*0.45,              // opacity
-      ph: Math.random()*Math.PI*2,            // drift phase
-      img: LANE_CLOUD_IMGS[Math.floor(Math.random()*LANE_CLOUD_IMGS.length)],
-      flip: Math.random()>.5,
-    }));
-    puffsRef.current={ left:mk(9), right:mk(9) };
-  }
-  // Gentle continuous drift.
-  const [t,setT]=useState(0);
-  useEffect(()=>{ let alive=true,raf;
-    const loop=()=>{ if(!alive)return; setT(p=>p+0.018); raf=requestAnimationFrame(loop); };
-    raf=requestAnimationFrame(loop);
-    return()=>{ alive=false; cancelAnimationFrame(raf); };
-  },[]);
-
-  // Lay puffs from each gap edge outward to the screen edge. Start a bit beyond the
-  // edge (by ~half a puff) so the launch gap reads as clearly open, not smoke-covered.
-  const STEP=46;
-  const build=(fromX, dir, puffs)=>{
-    const out=[]; let x=fromX+dir*22, i=0;
-    while(x>-70 && x<GW+70 && i<puffs.length){
-      const p=puffs[i];
-      out.push({ ...p, key:(dir<0?"L":"R")+i, cx:x+p.dx, drift:Math.sin(t+p.ph) });
-      x+=dir*STEP; i++;
-    }
-    return out;
-  };
-  const left = gapLeft>16 ? build(gapLeft+4, -1, puffsRef.current.left) : [];
-  const right = GW-gapRight>16 ? build(gapRight-4, +1, puffsRef.current.right) : [];
-  const all=[...left,...right];
-  const cy=H/2;
-  return (
-    <div style={{ position:"absolute",top:screenY-H/2,left:0,width:GW,height:H,pointerEvents:"none",opacity,overflow:"visible",filter:planetId===0?"brightness(.79) sepia(.24) contrast(.92)":undefined }}>
-      {/* 卡通雲圖（跟火箭、背景同風格），位置與碰撞範圍維持原本的雲團排法 */}
-      {all.map(p=>{ const w=p.r*2.7; return (
-        <img key={p.key} src={p.img} alt="" draggable={false}
-          style={{ position:"absolute",left:p.cx-w/2,top:cy+p.dy+p.drift*4-w/2,width:w,height:w,objectFit:"contain",
-            opacity:Math.min(1,p.o+0.35),transform:p.flip?"scaleX(-1)":"none",filter:`drop-shadow(0 0 6px ${tint}99)`,pointerEvents:"none" }}/>
-      ); })}
-    </div>
-  );
+function CloudStrip({screenY,gapLeft,gapRight,opacity=1,planetId=0}){
+  const left=Math.max(0,gapLeft);
+  const right=Math.max(0,GW-gapRight);
+  return <div aria-hidden="true" style={{position:"absolute",top:screenY-65,width:GW,height:130,opacity,pointerEvents:"none",zIndex:4,filter:planetId===0?"brightness(.86) saturate(.72)":"none"}}>
+    {[left,right].map((width,i)=>width>0&&<div key={i} style={{position:"absolute",left:i?GW-width:0,width,height:130,overflow:"hidden",transform:i?"scaleX(-1)":"none"}}>
+      {width>301&&<img alt="" draggable={false} src="/assets/cloud8.webp" style={{position:"absolute",right:300,width:470,height:130}}/>}
+      <img alt="" draggable={false} src="/assets/cloud8.webp" style={{position:"absolute",right:0,width:410,height:130}}/>
+    </div>)}
+  </div>;
 }
 
 // 閃電：全幅隨機閃現，沒有缺口，碰到就中雷
@@ -1438,11 +1346,34 @@ function FlightArt({planet,landing=false}){
   const moon=planet.id===0;
   return <>
     <style>{'.flightConsole{position:absolute;bottom:0;width:100%;box-sizing:border-box;padding:42px 24px 22px;text-align:center;color:white;background:linear-gradient(transparent,#020919ee);z-index:12}.flightConsole button{font:600 18px system-ui;letter-spacing:2px;border:none;width:100%;height:55px;color:#fff7e4;cursor:pointer;background:radial-gradient(ellipse closest-side,#499fc96b,transparent);touch-action:manipulation}'}</style>
-    {moon?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.jpg) "+(landing?"right":"left")+" center/200% 100% no-repeat"}}/>:<>
+    {moon&&!landing?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.jpg) left center/200% 100% no-repeat"}}/>:<>
       <StarsBg/>
       <div style={{position:"absolute",inset:0,background:"linear-gradient(transparent,"+planet.color+"44)"}}/>
-      <PlanetSurface planetId={planet.id} reveal={0.66}/>
+      {!landing&&<PlanetSurface planetId={planet.id} reveal={0.66}/>}
     </>}
+  </>;
+}
+function Approach({planet,cruising,stageName}){
+  const tile=stageName==="捕捉大黑斑"?8:planet.id;
+  const offset=i=>(i*104+2)/212*100+"%";
+  const position=offset(tile%3)+" "+offset(Math.floor(tile/3));
+  return <>
+    <style>{`
+      @keyframes terrainPass {to{transform:translateX(-780px)}}
+      @keyframes driftPass {from{transform:translateX(410px)}to{transform:translateX(-40px)}}
+      @keyframes throttle {to{transform:scaleY(.68)}}
+      .approach8{position:absolute;inset:0;pointer-events:none;z-index:4}
+      .approach8 .ground{position:absolute;top:263px;height:437px;width:1170px;display:flex;animation:terrainPass 12s linear infinite;mask-image:linear-gradient(transparent,black 36%);-webkit-mask-image:linear-gradient(transparent,black 36%)}
+      .approach8 i{position:absolute;width:23px;height:1px;background:linear-gradient(90deg,transparent,#eff9ff88);animation:driftPass linear infinite}
+      .cruise8>div>div:first-child{transform-origin:top;animation:throttle .14s ease-in-out infinite alternate}
+      @media(prefers-reduced-motion:reduce){.approach8 .ground,.approach8 i,.cruise8>div>div:first-child{animation:none}}
+    `}</style>
+    <div className="approach8" aria-hidden="true">
+      <div className="ground" style={{animationPlayState:cruising?"running":"paused"}}>
+        {[0,1,2].map(i=><div key={i} style={{width:GW,background:"url(/assets/terrain8.webp) "+position+"/312% 312%",transform:i===1?"scaleX(-1)":"none"}}/>)}
+      </div>
+      {cruising&&Array.from({length:14},(_,i)=><i key={i} style={{top:82+i*28,animationDuration:1.1+(i%4)*.38+"s",animationDelay:-i*.71+"s"}}/>)}
+    </div>
   </>;
 }
 function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, stageName, stageIndex, totalStages, onBack, activeItem=null, pausedRef=null }) {
@@ -1464,7 +1395,7 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
   useEffect(()=>{ Music.play("space"); return ()=>{cancelAnimationFrame(frameRef.current);clearTimeout(finish.current);}; },[]);
 
   const beginLanding=()=>{
-    if(phase!=="intro")return;
+    if(phase!=="intro"||pausedRef?.current)return;
     SFX.ignition();
     setPhase("landing");
     const clk=makeFrameClock();
@@ -1521,12 +1452,14 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",background:`linear-gradient(180deg, ${_t4.sky.join(", ")})` }}
       >
       <FlightArt planet={planet} landing/>
-      {descend>0.65 && <SmokePlume x={GW/2} y={482} intensity={1} spread={1.3}/>}
+      <Approach planet={planet} stageName={stageName} cruising={phase==="intro"}/>
+      <div aria-hidden="true" style={{position:"absolute",top:536,left:140,width:110,height:18,zIndex:4,opacity:descend*.8,background:"radial-gradient(ellipse,#090712,transparent 70%)"}}/>
+      {descend>0.65 && <SmokePlume x={GW/2} y={544} intensity={1} spread={1.3}/>}
       <div style={{position:"absolute",inset:"60px 0 0",zIndex:5}} onClick={attemptLand}>
-        <div style={{position:"absolute",top:172+121*(1-(1-descend)**2),width:"100%",display:"flex",justifyContent:"center"}}>
-          <RocketImg rocket={rocket} wear={wear} height={127} glow={8} thrust={phase==="landing"&&descend<1?"brake":null}/>
+        <div className={phase==="intro"?"cruise8":""} style={{position:"absolute",top:172+186*(1-(1-descend)**2),transition:"transform .5s ease-out",transform:phase==="intro"?"translateX(-24px) rotate(68deg)":"none",width:"100%",display:"flex",justifyContent:"center"}}>
+          <RocketImg rocket={rocket} wear={wear} height={127} glow={8} thrust={phase==="intro"?"cruise":descend<1?"brake":null}/>
         </div>
-        <div style={{position:"absolute",top:125,right:26,color:"#fff",fontSize:14}}>高度　{Math.round(32*(1-descend)**2)} m</div>
+        <div style={{position:"absolute",top:125,right:26,color:"#fff",fontSize:14}}>{phase==="intro"?"低空飛行　·　等待降落指令":"高度　"+Math.round(32*(1-descend)**2)+" m"}</div>
         {!result&&<div className="flightConsole">
           {phase==="intro"?<button onClick={beginLanding}>開始降落 〉</button>:<>
             <div style={{position:"relative",height:12,margin:"0 15px 12px",borderBottom:"2px solid #fff",background:"repeating-linear-gradient(90deg,#fff9 0 1px,transparent 1px 5%)"}}>
@@ -1568,6 +1501,7 @@ function StageReady({ stage, children }) {
   if(stage.type==="tap"){
     const kind=tapKindFor(stage.name||""), ctx=TAP_CONTEXTS[kind]||{};
     title=ctx.verb||"連點！"; hint=ctx.hint||"點越快越好，停手進度會往下掉"; img=TAP_SUBJECT_IMG[kind]||null;
+    if(stage.name==="建立月球基地"){title=stage.name;hint="滑動清理月岩，拖曳居住艙，再接通電源";img=null;}
     if(FIELD_TASKS[stage.name]){title=stage.name;hint=FIELD_HELP[FIELD_TASKS[stage.name]];img=null;}
   } else {
     const d=dodgeTextFor(stage.name||""); title=d.title; hint=d.hint;
@@ -1897,6 +1831,7 @@ function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, o
   const underpowered = deficit > 0;
   // 當前關卡適用的道具（stage 已定義，可安全使用）
   const applicableItems = ITEMS.filter(it=>{
+    if(stage.name==="建立月球基地")return false;
     if(stage.name==="引力彈弓加速"&&it.id==="lightning")return false;
     if(!(inventory[it.id]>0)) return false;
     const types = ITEM_STAGE_TYPES[it.id];
@@ -1920,6 +1855,7 @@ function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, o
 
   // Route by engine type
   const StageEl =
+    stage.name==="建立月球基地" ? <MoonBase key={k} {...p} Hud={StageHUD}/> :
     stage.name==="引力彈弓加速" ? <Sling key={k} {...p}/> :
     planet.id===1 && FIELD_TASKS[stage.name] ? <MarsField key={k} {...p} Hud={StageHUD} kind={FIELD_TASKS[stage.name]}/> :
     stage.type==="charge" ? <ChargeStage key={k} {...p}/> :
