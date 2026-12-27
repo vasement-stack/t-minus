@@ -16,7 +16,7 @@ export function fleetLevel(progress,owned=0){
   return Math.max(cleared,Math.min(8,owned));
 }
 export function pilot(id){
-  return {id,paused:false,energy:0,charge:1,shield:id===2?1:0,clone:id===6,slow:0,range:id===3?64:0,turn:id===1 ? .308 : .22,until:0,ready:0,event:'',flash:0};
+  return {id,paused:false,energy:0,rechargeAt:0,lastShieldWave:-1,thinUntil:0,agileUntil:0,shield:id===2?1:0,clone:id===6,slow:0,range:id===3?64:0,turn:id===1 ? .308 : .22,until:0,ready:0,event:'',flash:0};
 }
 export function pulse(p,rocks,x,y,t){
   const period=({4:12,7:10,8:18})[p.id];
@@ -33,16 +33,38 @@ export function pulse(p,rocks,x,y,t){
     return true;
   });
 }
-export function absorb(p){
-  if(p.shield>0)p.shield--;
-  else if(p.clone)p.clone=false;
+// A full shield has no reserve. Cooldown uses active flight seconds, not wall time.
+export function collectEnergy(p,t){
+  if(p.shield||t<p.rechargeAt)return false;
+  if(++p.energy===3){
+    p.energy=0;
+    p.shield=1;
+  }
+  return true;
+}
+export function absorb(p,t){
+  if(p.shield){
+    p.shield=0;
+    p.energy=0;
+    p.rechargeAt=t+10;
+  }else if(p.clone)p.clone=false;
   else return false;
   return true;
 }
-export function upgrades(p){
-  const options=[['能量護盾','增加一層護盾','shield',()=>p.shield++],
-    ['能源增幅','每集滿三枚能源多一層護盾','lightning',()=>p.charge++],
-    ['緊急修復','補兩枚能源並啟用備用分身','retry',()=>{p.clone=true;p.energy+=2;if(p.energy>=3){p.shield+=p.charge;p.energy-=3}}]];
+export function upgrades(p,t){
+  const wave=Math.floor(t/30);
+  const options=[
+    ['清場脈衝','立即清除畫面上的隕石','lightning',rocks=>{rocks.current=rocks.current.filter(d=>d.energy)}],
+    ['精準閃避','接下來 12 秒縮小碰撞範圍','retry',()=>{p.agileUntil=t+12}],
+    ['稀疏航道','接下來 10 秒隕石出現間隔加長 50%','slowland',()=>{p.thinUntil=t+10}]
+  ];
+  if(!p.shield&&p.rechargeAt<=t&&wave>p.lastShieldWave+1){
+    options.push(['能量護盾','抵擋一次撞擊，下一波不再出現','shield',()=>{
+      p.shield=1;
+      p.energy=0;
+      p.lastShieldWave=wave;
+    }]);
+  }
   if(p.slow<.35)options.push(['時間扭曲','隕石減速 10%，最多 40%','slowland',()=>p.slow+=.1]);
   if(p.range<120)options.push(['資源磁鐵','增加能源吸附距離','radar',()=>p.range+=40]);
   if(p.turn<.43)options.push(['矢量推進','提升轉向反應','widen',()=>p.turn+=.08]);

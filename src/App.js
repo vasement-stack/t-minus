@@ -2,7 +2,7 @@
 // Copy audio.js to src/audio.js first, then use this as src/App.js
 
 import { useState, useEffect, useRef, createContext, useContext } from "react";
-import {abilities,pilot,absorb,pulse,recordRun,upgrades,fleetLevel} from "./survival";
+import {abilities,pilot,absorb,collectEnergy,pulse,recordRun,upgrades,fleetLevel} from "./survival";
 import { MoonBase } from "./MoonBase";
 import {Expedition,scene} from "./Expedition";
 import { MarsField, FIELD_TASKS } from "./MarsField";
@@ -468,10 +468,10 @@ function Sling({planet,rocket,wear,stageIndex,totalStages,stageName,onBack,onCom
 
 function PowerPick({wave,choose,power}){
   const [pick,setPick]=useState(0);
-  const [options]=useState(()=>upgrades(power));
+  const [options]=useState(()=>upgrades(power,(wave-1)*30));
   return <div style={{position:"absolute",inset:0,zIndex:48,color:"white",textAlign:"center",background:"linear-gradient(#030e1c66,#021121eb 32%,#061323dd),url(/assets/space7.webp) right center/200% 100%"}}>
     <h2 style={{marginTop:95}}>第 {wave-1} 波完成</h2>
-    <p>選擇一項強化 · 本局累積生效</p>
+    <p>選擇一項強化 · 護盾最多一層</p>
     {options.map(([title,description,icon],i)=><button key={title} aria-pressed={pick===i} onClick={()=>setPick(i)} style={{display:"flex",alignItems:"center",margin:"10px auto",gap:26,width:278,height:103,background:"none",color:"white",border:0,textAlign:"left",fontSize:18,cursor:"pointer"}}>
       <img alt="" src={"/assets/gear7-"+icon+".webp"} style={{width:64,padding:6,borderRadius:"50%",outline:pick===i?"2px dashed #5deaf8":"none"}}/>
       <span>{title}<small style={{display:"block",marginTop:6,color:"#b1d4eb",fontSize:14}}>{description}</small></span>
@@ -487,7 +487,7 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
   const run=useRef(null);
   const choose=apply=>{
     if(!power.current.paused)return;
-    apply();power.current.paused=false;
+    apply(debrisRef);power.current.paused=false;
     setChoosing(false);SFX.uiTap();
   };
   const [rocketX,setRocketX]=useState(GW/2);
@@ -509,7 +509,7 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
     Music.play("flying");
     const getWave=()=>Math.min(10,Math.floor(elapsedRef.current/30)+1);
     const storm=()=>elapsedRef.current>=90&&elapsedRef.current%90<10;
-    const getInterval=()=>Math.max(180,800-getWave()*80)*(storm() ? .72 : 1);
+    const getInterval=()=>Math.max(180,800-getWave()*80)*(storm() ? .72 : 1)*(elapsedRef.current<power.current.thinUntil?1.5:1);
     let deathTimer;
     const getFallSpeed=()=>2.5+getWave()*0.45;
     const spawn=()=>{
@@ -540,16 +540,16 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
         if(d.energy){
           if(p.range&&dist<90+p.range)d.x+=(rx-d.x)*easeK(.14,k);
           if(dist<34+p.range*.6){
-            if(++p.energy>=3){p.shield+=p.charge;p.energy=0;}
-            SFX.uiTap();return false;
+            if(collectEnergy(p,t))SFX.uiTap();
+            return false;
           }
           return d.y<GH+60;
         }
         if(p.id===5&&dist<136&&p.ready<=t){
           p.until=t+2;p.ready=t+12;p.flash=t+2;p.event="時間減速";
         }
-        if(dist<d.size*0.5+22){
-          if(absorb(p))SFX.cloudHit();
+        if(dist<d.size*0.5+(t<p.agileUntil?12:22)){
+          if(absorb(p,t))SFX.cloudHit();
           else hit=true;
           return false;
         }
@@ -608,7 +608,7 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
       <div style={{position:"absolute",inset:0,background:"url(/assets/space7.webp) "+(Math.floor(elapsed/60)%2?"left":"right")+" center/200% 100%",filter:elapsed>=90&&elapsed%90<10?"sepia(.7)":"none"}}/>
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.35)",zIndex:30,pointerEvents:"none" }}/>}
       {debris.map(d=>d.energy?<div key={d.id} style={{position:"absolute",left:d.x-9,top:d.y-9,width:18,height:18,borderRadius:"50%",boxShadow:"0 0 12px #fdaf31",background:"#ffb32d",color:"#372100",textAlign:"center"}}>ϟ</div>:<Meteor key={d.id} d={d}/>)}
-      <div style={{position:"absolute",bottom:22,width:"100%",textAlign:"center",color:"#ffe6ad",fontSize:14,zIndex:12}}>{state.flash>elapsed?state.event:elapsed>=180&&elapsed%180<10?"重力風暴":elapsed>=90&&elapsed%90<10?"隕石風暴":elapsed<6?"左右滑動閃避 · 收集能源":rocket.name} · 能源 {state.energy}/3 · 護盾 {state.shield}{state.clone?" + 分身":""}</div>
+      <div style={{position:"absolute",bottom:22,width:"100%",textAlign:"center",color:"#ffe6ad",fontSize:14,zIndex:12}}>{state.flash>elapsed?state.event:elapsed>=180&&elapsed%180<10?"重力風暴":elapsed>=90&&elapsed%90<10?"隕石風暴":elapsed<6?"左右滑動閃避 · 收集能源":rocket.name} · {state.rechargeAt>elapsed?"護盾冷卻 "+(state.rechargeAt-elapsed)+" 秒":state.shield?"護盾 1/1":"能源 "+state.energy+"/3"}{state.clone?" + 分身":""}</div>
       {power.current.shield>0&&<div aria-hidden="true" className="shield-aura" style={{left:rocketX-94,top:ROCKET_SCREEN_Y-88}}/>}
       <div style={{ position:"absolute",left:rocketX,top:ROCKET_SCREEN_Y-58,transform:"translateX(-50%)",zIndex:8 }}>
         <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
@@ -626,7 +626,7 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
       </div>
       <div style={{position:"absolute",left:16,right:16,top:68,background:"#acc9ec33",height:2}}>
         <div style={{height:2,width:(elapsed%30)/30*100+"%",background:"#a1e1ee"}}/>
-        <small style={{display:"block",marginTop:5,color:"#deeeff",textShadow:"0 1px 3px black"}}>{30-elapsed%30} 秒後強化{state.slow>0?" · 減速 "+Math.round(state.slow*100)+"%":""}</small>
+        <small style={{display:"block",marginTop:5,color:"#deeeff",textShadow:"0 1px 3px black"}}>{30-elapsed%30} 秒後強化{state.agileUntil>elapsed?" · 精準閃避 "+(state.agileUntil-elapsed)+"s":state.thinUntil>elapsed?" · 稀疏航道 "+(state.thinUntil-elapsed)+"s":""}{state.slow>0?" · 減速 "+Math.round(state.slow*100)+"%":""}</small>
       </div>
       {dead&&<SurvivalResult run={run.current} onExplore={onExplore} nextPlanet={nextPlanet} score={score} elapsed={finalElapsed} wave={finalWave} rocket={rocket}
         onBack={onBack} onRestart={onRestart} onShowLeaderboard={onShowLeaderboard}/>}
