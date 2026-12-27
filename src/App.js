@@ -163,32 +163,32 @@ const PLANETS = [
 // "dodge" obstacles for that planet. Lets the same 4 engines feel different.
 // debris.render(d) returns inline style for a falling-hazard chip.
 const PLANET_THEME = {
-  0: { sky:["#0a0a14","#1a1a26"], star:"#ffffff", debris:{ img:"/assets/obs_moon_rock.png" } },
-  1: { sky:["#3a1508","#5a2410"], star:"#ffcaa0", debris:{ img:"/assets/obs_mars_dust.png" } },
-  2: { sky:["#3a3000","#5a4a08","#2a2200"], star:"#fff0a0", debris:{ img:"/assets/obs_venus_acid.png" } },
-  3: { sky:["#3a2510","#5a3a1a","#2a1a08"], star:"#ffd9a0", debris:{ img:"/assets/obs_jupiter_storm.png" } },
-  4: { sky:["#1a1a2e","#2a2a40"], star:"#e0e8ff", debris:{ img:"/assets/obs_saturn_ice.png" } },
-  5: { sky:["#0a2a3a","#143a4a"], star:"#c0f0ff", debris:{ img:"/assets/obs_uranus_crystal.png" } },
-  6: { sky:["#0a1a4a","#102a5a"], star:"#a0c0ff", debris:{ img:"/assets/obs_neptune_vortex.png" } },
-  7: { sky:["#4a1500","#6a2a00","#3a1000"], star:"#ffd060", debris:{ img:"/assets/obs_sun_plasma.png" } },
+  0: { sky:["#0a0a14","#1a1a26"], star:"#ffffff", debris:{ img:"/assets/obs_moon_rock.webp" } },
+  1: { sky:["#3a1508","#5a2410"], star:"#ffcaa0", debris:{ img:"/assets/obs_mars_dust.webp" } },
+  2: { sky:["#3a3000","#5a4a08","#2a2200"], star:"#fff0a0", debris:{ img:"/assets/obs_venus_acid.webp" } },
+  3: { sky:["#3a2510","#5a3a1a","#2a1a08"], star:"#ffd9a0", debris:{ img:"/assets/obs_jupiter_storm.webp" } },
+  4: { sky:["#1a1a2e","#2a2a40"], star:"#e0e8ff", debris:{ img:"/assets/obs_saturn_ice.webp" } },
+  5: { sky:["#0a2a3a","#143a4a"], star:"#c0f0ff", debris:{ img:"/assets/obs_uranus_crystal.webp" } },
+  6: { sky:["#0a1a4a","#102a5a"], star:"#a0c0ff", debris:{ img:"/assets/obs_neptune_vortex.webp" } },
+  7: { sky:["#4a1500","#6a2a00","#3a1000"], star:"#ffd060", debris:{ img:"/assets/obs_sun_plasma.webp" } },
 };
 function themeOf(planetId){ return PLANET_THEME[planetId] || PLANET_THEME[0]; }
 
 // Second layer: specific tasks get their own obstacle art (overrides planet default).
 const OBSTACLE_SKINS = {
-  "遭遇特大沙塵暴": { img:"/assets/task_mars_sandstorm.png" },
-  "奧林帕斯山挑戰": { img:"/assets/task_mars_lava_rock.png" },
-  "穿越硫酸雲層":   { img:"/assets/task_venus_sulfuric_cloud.png" },
-  "火山噴發逃離":   { img:"/assets/task_mars_lava_rock.png" },
-  "大紅斑風暴衝浪": { img:"/assets/task_jupiter_red_spot.png" },
-  "冰塊障礙生死時速": { img:"/assets/task_saturn_ring_ice.png" },
-  "冰晶風暴穿越":   { img:"/assets/task_uranus_ice_blade.png" },
-  "天王星環碎石陣": { img:"/assets/task_uranus_dark_rock.png" },
-  "超音速風暴逆風行": { img:"/assets/task_neptune_wind_blade.png" },
-  "氮氣冰火山躲避": { img:"/assets/task_neptune_nitrogen_ice.png" },
-  "日冕物質拋射衝刺": { img:"/assets/task_sun_corona_plasma.png" },
-  "光球層穿透":     { img:"/assets/task_sun_granulation.png" },
-  "日珥穿梭":       { img:"/assets/task_sun_prominence.png" },
+  "遭遇特大沙塵暴": { img:"/assets/task_mars_sandstorm.webp" },
+  "奧林帕斯山挑戰": { img:"/assets/task_mars_lava_rock.webp" },
+  "穿越硫酸雲層":   { img:"/assets/task_venus_sulfuric_cloud.webp" },
+  "火山噴發逃離":   { img:"/assets/task_mars_lava_rock.webp" },
+  "大紅斑風暴衝浪": { img:"/assets/task_jupiter_red_spot.webp" },
+  "冰塊障礙生死時速": { img:"/assets/task_saturn_ring_ice.webp" },
+  "冰晶風暴穿越":   { img:"/assets/task_uranus_ice_blade.webp" },
+  "天王星環碎石陣": { img:"/assets/task_uranus_dark_rock.webp" },
+  "超音速風暴逆風行": { img:"/assets/task_neptune_wind_blade.webp" },
+  "氮氣冰火山躲避": { img:"/assets/task_neptune_nitrogen_ice.webp" },
+  "日冕物質拋射衝刺": { img:"/assets/task_sun_corona_plasma.webp" },
+  "光球層穿透":     { img:"/assets/task_sun_granulation.webp" },
+  "日珥穿梭":       { img:"/assets/task_sun_prominence.webp" },
 };
 // Resolve obstacle art: specific task art > planet default.
 function debrisSkinFor(planet, stageName){ return OBSTACLE_SKINS[stageName] || themeOf(planet.id).debris; }
@@ -288,11 +288,11 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
       <div style={{ display:"flex",gap:8,padding:"10px 16px",position:"relative",zIndex:2,borderBottom:"1px solid rgba(255,255,255,0.07)" }}>
         <button onClick={()=>{ setTab("survival"); setSelectedPlanet(null); }}
           style={{ flex:1,padding:"8px 0",borderRadius:10,border:`1px solid ${tab==="survival"?"rgba(52,211,153,0.5)":"rgba(255,255,255,0.08)"}`,background:tab==="survival"?"rgba(52,211,153,0.12)":"transparent",color:tab==="survival"?"#34D399":"rgba(255,255,255,0.4)",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"monospace",display:"flex",alignItems:"center",justifyContent:"center",gap:6 }}>
-          <img src="/assets/ui_rocket_launch.png" alt="" style={{width:14,height:14,objectFit:"contain"}}/> 生存挑戰
+          <img src="/assets/ui_rocket_launch.webp" alt="" style={{width:14,height:14,objectFit:"contain"}}/> 生存挑戰
         </button>
         <button onClick={()=>setTab("mission")}
           style={{ flex:1,padding:"8px 0",borderRadius:10,border:`1px solid ${tab==="mission"?"rgba(245,166,35,0.5)":"rgba(255,255,255,0.08)"}`,background:tab==="mission"?"rgba(245,166,35,0.1)":"transparent",color:tab==="mission"?"#F5A623":"rgba(255,255,255,0.4)",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"monospace",display:"flex",alignItems:"center",justifyContent:"center",gap:6 }}>
-          <img src="/assets/ui_trophy.png" alt="" style={{width:14,height:14,objectFit:"contain"}}/> 星球任務
+          <img src="/assets/ui_trophy.webp" alt="" style={{width:14,height:14,objectFit:"contain"}}/> 星球任務
         </button>
       </div>
 
@@ -327,7 +327,7 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
             {scores.map((s,i)=>(
               <div key={s._id||i} style={{ display:"flex",alignItems:"center",gap:12,padding:"12px 14px",marginBottom:8,background:"rgba(255,255,255,0.04)",border:`1px solid ${i===0?"rgba(245,166,35,0.4)":i===1?"rgba(192,192,192,0.3)":i===2?"rgba(205,127,50,0.3)":"rgba(255,255,255,0.06)"}`,borderRadius:12 }}>
                 <div style={{ width:28,textAlign:"center" }}>
-                  {i===0?<img src="/assets/ui_gold_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===1?<img src="/assets/ui_silver_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===2?<img src="/assets/ui_bronze_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:<span style={{fontSize:12,color:"rgba(255,255,255,0.3)",fontFamily:"monospace",fontWeight:900}}>{i+1}</span>}
+                  {i===0?<img src="/assets/ui_gold_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===1?<img src="/assets/ui_silver_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===2?<img src="/assets/ui_bronze_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:<span style={{fontSize:12,color:"rgba(255,255,255,0.3)",fontFamily:"monospace",fontWeight:900}}>{i+1}</span>}
                 </div>
                 <div style={{ flex:1 }}>
                   <div style={{ fontSize:13,fontWeight:700 }}>{s.name}</div>
@@ -347,7 +347,7 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
             {scores.map((s,i)=>(
               <div key={s._id||i} style={{ display:"flex",alignItems:"center",gap:12,padding:"12px 14px",marginBottom:8,background:"rgba(255,255,255,0.04)",border:`1px solid ${i===0?"rgba(245,166,35,0.4)":i===1?"rgba(192,192,192,0.3)":i===2?"rgba(205,127,50,0.3)":"rgba(255,255,255,0.06)"}`,borderRadius:12 }}>
                 <div style={{ width:28,textAlign:"center" }}>
-                  {i===0?<img src="/assets/ui_gold_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===1?<img src="/assets/ui_silver_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===2?<img src="/assets/ui_bronze_medal.png" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:<span style={{fontSize:12,color:"rgba(255,255,255,0.3)",fontFamily:"monospace",fontWeight:900}}>{i+1}</span>}
+                  {i===0?<img src="/assets/ui_gold_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===1?<img src="/assets/ui_silver_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:i===2?<img src="/assets/ui_bronze_medal.webp" alt="" style={{width:24,height:24,objectFit:"contain"}}/>:<span style={{fontSize:12,color:"rgba(255,255,255,0.3)",fontFamily:"monospace",fontWeight:900}}>{i+1}</span>}
                 </div>
                 <div style={{ flex:1 }}>
                   <div style={{ fontSize:13,fontWeight:700 }}>{s.name}</div>
@@ -364,7 +364,7 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
 }
 
 // ─── 生存挑戰 ─────────────────────────────────────────────────────────────────
-const SURVIVAL_DEBRIS_SKINS=["/assets/obs_moon_rock.png","/assets/obs_mars_dust.png","/assets/obs_jupiter_storm.png","/assets/obs_saturn_ice.png","/assets/obs_sun_plasma.png"];
+const SURVIVAL_DEBRIS_SKINS=["/assets/obs_moon_rock.webp","/assets/obs_mars_dust.webp","/assets/obs_jupiter_storm.webp","/assets/obs_saturn_ice.webp","/assets/obs_sun_plasma.webp"];
 
 function SurvivalResult({ run,onExplore,nextPlanet,score,elapsed,wave,rocket,onBack,onRestart,onShowLeaderboard }) {
   const [name,setName]=useState(getPlayerName());
@@ -419,7 +419,7 @@ function SurvivalResult({ run,onExplore,nextPlanet,score,elapsed,wave,rocket,onB
         <div style={{ display:"flex",gap:10 }}>
           <button onClick={onBack} style={{ flex:1,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:12,padding:"13px 0",color:"rgba(255,255,255,0.6)",fontSize:13,cursor:"pointer" }}>返回</button>
           <button onClick={onRestart} style={{ flex:1,background:"rgba(52,211,153,0.15)",border:"1px solid rgba(52,211,153,0.4)",borderRadius:12,padding:"13px 0",color:"#34D399",fontSize:13,fontWeight:700,cursor:"pointer" }}>再挑戰</button>
-          <button onClick={()=>onShowLeaderboard("survival")} style={{ flex:1,background:"#152232",border:"none",borderRadius:12,padding:"13px 0",color:"#c7dff4",fontSize:13,fontWeight:800,cursor:"pointer" }}><img src="/assets/ui_trophy.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 榜單</button>
+          <button onClick={()=>onShowLeaderboard("survival")} style={{ flex:1,background:"#152232",border:"none",borderRadius:12,padding:"13px 0",color:"#c7dff4",fontSize:13,fontWeight:800,cursor:"pointer" }}><img src="/assets/ui_trophy.webp" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 榜單</button>
         </div>
       </div>
     </div>
@@ -975,9 +975,9 @@ const TAP_TASK_KIND = {
 };
 // Subject art for each tap-stage kind (you generate these; drop into public/assets/).
 const TAP_SUBJECT_IMG = {
-  drill:"/assets/subj_drill.png", collect:"/assets/subj_collector.png", scan:"/assets/subj_scanner.png",
-  repair:"/assets/subj_wrench.png", build:"/assets/subj_crane.png", clean:"/assets/subj_brush.png",
-  charge:"/assets/subj_battery.png",
+  drill:"/assets/subj_drill.webp", collect:"/assets/subj_collector.webp", scan:"/assets/subj_scanner.webp",
+  repair:"/assets/subj_wrench.webp", build:"/assets/subj_crane.webp", clean:"/assets/subj_brush.webp",
+  charge:"/assets/subj_battery.webp",
 };
 function tapKindFor(name){
   if(TAP_TASK_KIND[name]) return TAP_TASK_KIND[name];
@@ -1349,9 +1349,9 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
 
 // Real surface art per planet (rises into view during landing).
 const SURFACE_IMG = {
-  0:"/surfaces/surface_moon.png", 1:"/surfaces/surface_mars.png", 2:"/surfaces/surface_venus.png",
-  3:"/surfaces/surface_jupiter.png", 4:"/surfaces/surface_saturn.png", 5:"/surfaces/surface_uranus.png",
-  6:"/surfaces/surface_neptune.png", 7:"/surfaces/surface_sun.png",
+  0:"/assets/surface_moon.webp", 1:"/assets/surface_mars.webp", 2:"/assets/surface_venus.webp",
+  3:"/assets/surface_jupiter.webp", 4:"/assets/surface_saturn.webp", 5:"/assets/surface_uranus.webp",
+  6:"/assets/surface_neptune.webp", 7:"/assets/surface_sun.webp",
 };
 function PlanetSurface({ planetId, reveal=0 }) {
   if(reveal<=0) return null;
@@ -1369,7 +1369,7 @@ function FlightArt({planet,landing=false}){
   const moon=planet.id===0;
   return <>
     <style>{'.flightConsole{position:absolute;bottom:0;width:100%;box-sizing:border-box;padding:42px 24px 22px;text-align:center;color:white;background:linear-gradient(transparent,#020919ee);z-index:12}.flightConsole button{font:600 18px system-ui;letter-spacing:2px;border:none;width:100%;height:55px;color:#fff7e4;cursor:pointer;background:radial-gradient(ellipse closest-side,#499fc96b,transparent);touch-action:manipulation}'}</style>
-    {moon&&!landing?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.jpg) left center/200% 100% no-repeat"}}/>:<>
+    {moon&&!landing?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.webp) left center/200% 100% no-repeat"}}/>:<>
       <StarsBg/>
       <div style={{position:"absolute",inset:0,background:"linear-gradient(transparent,"+planet.color+"44)"}}/>
       {!landing&&<PlanetSurface planetId={planet.id} reveal={0.66}/>}
@@ -1739,7 +1739,7 @@ function FailBanner({ stageName, reason, onDone, onRetry=null }) {
   return (
     <div style={{ position:"absolute",inset:0,zIndex:50,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.78)",fontFamily:"system-ui" }}>
       <div style={{ background:"rgba(239,68,68,0.12)",border:"1px solid rgba(239,68,68,0.4)",borderRadius:20,padding:"28px 36px",textAlign:"center",maxWidth:280 }}>
-        <img src="/assets/ui_cracked_shield.png" alt="" style={{width:60,height:60,objectFit:"contain",marginBottom:10}}/>
+        <img src="/assets/ui_cracked_shield.webp" alt="" style={{width:60,height:60,objectFit:"contain",marginBottom:10}}/>
         <div style={{ fontSize:18,fontWeight:800,color:"#EF4444",marginBottom:6 }}>{label}</div>
         <div style={{ fontSize:12,color:"#7A8EA0",marginBottom:14 }}>{stageName}</div>
         {onRetry ? (
@@ -1973,19 +1973,13 @@ function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, fun
   const rocket=ROCKETS[rocketId];
   const wear=wearLevel(rocketUses[rocketId]||0);
   const canPrev=rocketId>0, canNext=rocketId<maxRocket;
-  const startedRef=useRef(false);
   const [adCountLocal,setAdCountLocal]=useState(adCount);
-  // Try to start music on mount (works if audio already unlocked from a previous screen)
-  useEffect(()=>{ Music.play("home"); },[]);
-  // Browsers block audio until a user gesture — (re)start music on first tap.
-  const kickAudio=()=>{ initAudio(); if(!startedRef.current){ startedRef.current=true; Music.play("home", true); } };
   return (
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",fontFamily:"system-ui",color:C.ink }}
-      onClick={kickAudio} onTouchStart={kickAudio}>
-
+      onTouchStart={initAudio}>
       <StarsBg/>
       <style>{`
-        .launch7 {position:absolute;inset:0;text-align:center;background:linear-gradient(transparent 47%,#03102150 59%,#030e1b95 75%),url(/assets/launch-v7.jpg) center/100% 100% no-repeat}
+        .launch7 {position:absolute;inset:0;text-align:center;background:linear-gradient(transparent 47%,#03102150 59%,#030e1b95 75%),url(/assets/launch-v7.webp) center/100% 100% no-repeat}
         .launch7 button {font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
         .launch7 button:disabled {opacity:.18;cursor:default}
         .launch7 button:active:not(:disabled) {color:#63e6ff}
@@ -2015,7 +2009,7 @@ function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, fun
         <div style={{fontSize:12,color:"#bad8ea",marginTop:4}}>每日挑戰 · 存活 60 秒 {stats.daily===new Date().toDateString()?"已完成 ✓":"獎金 $300"}</div>
         <nav aria-label="基地功能">
           {[[onExplore,"星球探索","rocket_launch"],[onRnD,"研發中心","wrench_gear"],[onLeaderboard,"排行榜","trophy"]].map(([action,label,icon])=>(
-            <button key={label} onClick={()=>{SFX.uiTap();action?.();}}><img src={"/assets/ui_"+icon+".png"} alt=""/>{label}</button>
+            <button key={label} onClick={()=>{SFX.uiTap();action?.();}}><img src={"/assets/ui_"+icon+".webp"} alt=""/>{label}</button>
           ))}
         </nav>
       </section>
@@ -2050,7 +2044,7 @@ function PlanetSelect({ onSelect, onBack, rocketId, isPlanetUnlocked, maxPlanetC
       .orbit7 footer{bottom:0;height:128px;flex-direction:column;justify-content:center;gap:4px;background:linear-gradient(transparent,#041121 18%)}
       .orbit7 .chart{position:absolute;inset:60px 0 120px;overflow-y:auto;touch-action:pan-y;scrollbar-width:none;background:radial-gradient(ellipse at 80% 40%,#18538a59,transparent 70%)}
       .orbit7 .world{position:absolute;display:flex;width:260px;align-items:center;gap:14px;text-align:left;font-size:18px;font-weight:700}
-      .orbit7 .sphere{width:110px;height:110px;flex:none;border-radius:50%;background-image:url(/assets/worlds-v7.jpg);background-size:300% 300%}
+      .orbit7 .sphere{width:110px;height:110px;flex:none;border-radius:50%;background-image:url(/assets/worlds-v7.webp);background-size:300% 300%}
       .orbit7 [aria-pressed=true] .sphere{outline:2px dashed #6ef5ff;outline-offset:5px;box-shadow:0 0 26px #0acaff66}
       .orbit7 small{display:block;color:#b3cede;font-size:13px;margin-top:5px}
       .orbit7 .go{font-size:21px;letter-spacing:3px;width:90%;background:radial-gradient(ellipse closest-side,#448ac059,transparent)}
@@ -2126,7 +2120,7 @@ function RnD({ onBack, funds, rocketId, rocketUses={}, onExplore, onRepair, onBu
   }
   return <main className={'bay7'+(shop?' stock':'')}>
     <style>{`
-      .bay7{position:absolute;inset:0;color:#fff8e8;text-align:center;font:15px system-ui;background:#071324 url(/assets/bay-v7.jpg) left center/200% 100% no-repeat;isolation:isolate}
+      .bay7{position:absolute;inset:0;color:#fff8e8;text-align:center;font:15px system-ui;background:#071324 url(/assets/bay-v7.webp) left center/200% 100% no-repeat;isolation:isolate}
       .bay7.stock{background-position:right center}
       .bay7:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#020b19eb,transparent 20%,transparent 50%,#020d1bc9 66%,#020d1be0)}
       .bay7.stock:before{background:linear-gradient(#020d1be6,#03112270 30%,#03112294 63%,#020d1bf0 85%)}

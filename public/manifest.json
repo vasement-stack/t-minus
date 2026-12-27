@@ -3,18 +3,13 @@
   "name": "T-Minus 火箭倒數",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "assets/t_minus_app_icon.png",
-      "type": "image/png",
+      "src": "/assets/icon-192.webp",
+      "type": "image/webp",
       "sizes": "192x192"
     },
     {
-      "src": "assets/t_minus_app_icon.png",
-      "type": "image/png",
+      "src": "/assets/icon-512.webp",
+      "type": "image/webp",
       "sizes": "512x512"
     }
   ],

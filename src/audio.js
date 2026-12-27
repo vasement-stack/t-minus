@@ -9,27 +9,6 @@ function getCtx() {
   return ctx;
 }
 
-// ── 自動播放保護 ──────────────────────────────────────────────────────────────
-// 瀏覽器要求使用者互動後才能播音樂。
-// pendingTheme 記錄「還沒互動就呼叫 Music.play()」的主題，
-// 等到第一次 touch/click 後再補播。
-let pendingTheme = null;
-let userInteracted = false;
-
-function _onFirstInteraction() {
-  if (userInteracted) return;
-  userInteracted = true;
-  if (ctx && ctx.state === "suspended") ctx.resume();
-  if (pendingTheme) {
-    const theme = pendingTheme;
-    pendingTheme = null;
-    Music.play(theme, true);
-  }
-}
-
-// DOM 事件已移除——音樂改由 Music.play() 直接用原生 <audio> 播放，
-// 不需要 userInteracted gate（原生 audio 在使用者互動的 call stack 內可直接播）
-
 // ─── Low-level helpers ─────────────────────────────────────────────────────────
 function osc(type, freq, start, dur, gain = 0.2, detune = 0) {
   const c = getCtx(), o = c.createOscillator(), g = c.createGain();
@@ -100,14 +79,14 @@ export const SFX = {
 
 // ─── Background Music Engine ───────────────────────────────────────────────────
 // 全程用原生 <audio> 元素播放，不走 Web Audio API（避免 autoplay 限制）
-// flying_music.ogg → 全程循環
+// flying_music.m4a → 全程循環
 // sunlit_victory    → 成功結算疊加，不循環
 
 let bgAudio = null;       // 飛行背景音樂
 let successAudio = null;  // 勝利音樂
 let currentTheme = null;
 
-const MUSIC_SRC = (file) => `/audio/${file}.mp3`;
+const MUSIC_SRC = (file) => `/assets/audio/${file}.m4a`;
 
 export const Music = {
   play() {
