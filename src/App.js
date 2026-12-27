@@ -1983,18 +1983,18 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
 
       <StarsBg/>
       <style>{`
-        .launch7 {position:absolute;inset:0;text-align:center;background:radial-gradient(ellipse at 77% 49%,#ffbd8366,transparent 24%),linear-gradient(transparent 35%,#0b294777 55%,#061325 72%,#040b16)}
+        .launch7 {position:absolute;inset:0;text-align:center;background:linear-gradient(transparent 47%,#03102150 59%,#030e1b95 75%),url(/assets/launch-v7.jpg) center/100% 100% no-repeat}
         .launch7 button {font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
         .launch7 button:disabled {opacity:.18;cursor:default}
         .launch7 button:active:not(:disabled) {color:#63e6ff}
         .launch7 nav {position:absolute;bottom:14px;display:flex;width:100%;justify-content:space-around}
         .launch7 nav button {font-size:14px;letter-spacing:2px}
         .launch7 nav img {display:block;margin:0 auto 6px;width:24px;height:24px;object-fit:contain}
-        .launch7 .horizon {position:absolute;top:305px;left:-200px;width:800px;height:450px;border-radius:50%;transform:rotate(-12deg);background:linear-gradient(#418cd4,#0b3159 12%,#071528 34%,#040b16 72%);box-shadow:0 -2px 4px #d6faff,0 -8px 30px #308eef}
+
         .launch7 .launch {width:100%;font-size:21px;letter-spacing:4px;font-weight:650;background:radial-gradient(ellipse closest-side,#439ada55,transparent)}
       `}</style>
       <section className="launch7" aria-label="發射基地">
-        <div className="horizon"/>
+
         <div style={{position:"absolute",inset:"16px 20px auto",display:"flex",justifyContent:"space-between",fontSize:13}}>
           <span>發射 {launches} 次</span><strong style={{color:"#ffcf80"}}>${funds.toLocaleString()}</strong>
         </div>
@@ -2002,7 +2002,7 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
         <div style={{letterSpacing:9,fontSize:13}}>火箭倒數</div>
         <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
           <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
-          <RocketImg rocket={rocket} wear={wear} height={240} glow={9}/>
+          <RocketImg rocket={rocket} wear={wear} height={266} glow={9}/>
           <button aria-label="下一艘火箭" disabled={!canNext} onClick={()=>onSelectRocket?.(rocketId+1)}>›</button>
         </div>
         <div style={{position:"relative"}}>
@@ -2016,7 +2016,7 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
           ))}
         </nav>
       </section>
-      <div style={{position:"absolute",left:20,right:20,top:506,maxHeight:106,overflowY:"auto"}}>
+      <div style={{position:"absolute",left:20,right:20,top:526,maxHeight:92,overflowY:"auto"}}>
         {/* 道具欄 + 看廣告 */}
         <div style={{ marginTop:8,background:"rgba(255,255,255,0.03)",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 14px" }}>
           <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8 }}>
@@ -2049,54 +2049,59 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
 }
 
 function PlanetSelect({ onSelect, onBack, funds, rocketId, isPlanetUnlocked, planetNeedsBetterRocket, maxPlanetCleared, planetProgress={}, onPlanetLeaderboard }) {
-  // Only show planets up to the next unlocked one (hide far-future planets).
-  const nextLocked=maxPlanetCleared+1; // the one currently playable
-  const visible=PLANETS.filter(p=> p.id<=nextLocked);
-  return (
-    <div style={{ background:"#010407",height:"100%",maxHeight:"100%",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
-      <StarsBg/>
-      <div style={{ padding:"14px 20px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:`1px solid ${C.border}`,position:"relative",zIndex:2 }}>
-        <button onClick={()=>{ SFX.uiTap(); onBack(); }} style={{ background:"none",border:"none",color:C.inkDim,fontSize:22,cursor:"pointer",padding:0 }}>←</button>
-        <span style={{ fontWeight:700,fontSize:12,letterSpacing:2,fontFamily:"monospace" }}>選擇目標</span>
-        <div style={{ flex:1 }}/><span style={{ color:C.amber,fontSize:12,fontFamily:"monospace" }}>${funds.toLocaleString()}</span>
-      </div>
-      <div style={{ flex:1,overflowY:"auto",padding:"12px 16px 24px",position:"relative",zIndex:2 }}>
-        {visible.map(p=>{ const unlocked=isPlanetUnlocked(p.id); const cleared=p.id<=maxPlanetCleared; const needRocket=planetNeedsBetterRocket&&planetNeedsBetterRocket(p.id);
-          const prog=planetProgress[p.id]||0, thresh=UNLOCK_THRESHOLD[p.id], progPct=Math.min(100,Math.round(prog/thresh*100));
-          return <div key={p.id} onClick={()=>{ if(unlocked){ SFX.uiTap(); onSelect(p); }}} style={{ background:unlocked?"rgba(255,255,255,0.04)":"rgba(255,255,255,0.02)",border:`1px solid ${unlocked?p.color+"33":needRocket?"rgba(239,68,68,0.3)":C.border}`,borderRadius:14,padding:"12px 14px",marginBottom:8,cursor:unlocked?"pointer":"not-allowed",display:"flex",alignItems:"center",gap:12,opacity:unlocked?1:0.5 }}>
-          <div style={{ fontSize:34,filter:unlocked?`drop-shadow(0 0 8px ${p.color})`:"none" }}>{p.emoji}</div>
-          <div style={{ flex:1 }}>
-            <div style={{ fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:6 }}>{p.name}{p.isBoss&&<span style={{ fontSize:9,background:C.purple,borderRadius:4,padding:"1px 6px" }}>BOSS</span>}{cleared&&<span style={{ fontSize:9,color:C.green }}>✓ 已征服</span>}</div>
-            <div style={{ fontSize:10,color:C.inkDim,marginTop:1,fontFamily:"monospace" }}>{p.stages.length} 段任務 · +${missionFunds(p,passRatioFor(p),true).toLocaleString()}~{missionFunds(p,1,true).toLocaleString()}</div>
-            {/* Conquest progress toward unlocking the next planet */}
-            {unlocked && !cleared && (
-              <div style={{ marginTop:5 }}>
-                <div style={{ display:"flex",justifyContent:"space-between",fontSize:9,color:C.inkDim,fontFamily:"monospace",marginBottom:2 }}>
-                  <span>征服進度</span><span style={{ color:progPct>=100?C.green:C.amber }}>{prog}/{thresh}</span>
-                </div>
-                <div style={{ height:5,background:"rgba(255,255,255,0.08)",borderRadius:3,overflow:"hidden" }}>
-                  <div style={{ height:"100%",width:`${progPct}%`,background:progPct>=100?C.green:`linear-gradient(90deg,${p.color},${p.color}aa)`,borderRadius:3 }}/>
-                </div>
-              </div>
-            )}
-            {needRocket&&<div style={{ fontSize:10,color:C.red,marginTop:2,fontWeight:700 }}>🔒 需要 {ROCKETS[p.unlockRocket].name}</div>}
-          </div>
-          <div style={{ display:"flex",flexDirection:"column",gap:6,alignItems:"center" }}>
-            {unlocked&&<div style={{ color:p.color,fontSize:16 }}>▶</div>}
-            <button onClick={e=>{ e.stopPropagation(); SFX.uiTap(); onPlanetLeaderboard&&onPlanetLeaderboard(p); }}
-              style={{ background:"rgba(245,166,35,0.1)",border:"1px solid rgba(245,166,35,0.25)",borderRadius:8,padding:"3px 8px",fontSize:10,color:"#F5A623",cursor:"pointer",fontFamily:"monospace" }}><img src="/assets/ui_podium.png" alt="" style={{width:16,height:16,objectFit:"contain"}}/></button>
-          </div>
-        </div>; })}
-        {/* Hint that more planets await */}
-        {nextLocked<PLANETS.length-1 && (
-          <div style={{ background:"rgba(255,255,255,0.02)",border:`1px dashed ${C.border}`,borderRadius:14,padding:"14px",textAlign:"center",opacity:0.5 }}>
-            <img src="/assets/ui_padlock.png" alt="" style={{width:40,height:40,objectFit:"contain",marginBottom:4}}/>
-            <div style={{ fontSize:11,color:C.inkDim }}>征服 {PLANETS[nextLocked].name} 後解鎖下一個星球</div>
-          </div>
-        )}
+  const [id,select]=useState(Math.min(maxPlanetCleared+1,PLANETS.length-1));
+  const scroll=useRef(null);
+  const x=i=>i%2===0?272:110;
+  const y=i=>105+(7-i)*139;
+  const target=PLANETS[id];
+  const unlocked=isPlanetUnlocked(id);
+  const needs=planetNeedsBetterRocket(id);
+  const progress=i=>i<=maxPlanetCleared?'已征服 ✓':PLANETS[i].isBoss?'最終挑戰':(planetProgress[i]||0)+' / '+UNLOCK_THRESHOLD[i];
+  useEffect(()=>{
+    const el=scroll.current;
+    el.scrollTop=y(id)-el.clientHeight/2;
+  },[id]);
+  return <main className="orbit7">
+    <style>{`
+      .orbit7{position:absolute;inset:0;isolation:isolate;overflow:hidden;color:#fff7e8;font-family:system-ui;background:#030c19}
+      .orbit7 button{border:0;background:none;cursor:pointer;color:inherit;min-height:44px;font:inherit}
+      .orbit7 button:active{color:#61eafa}
+      .orbit7 header,.orbit7 footer{position:absolute;width:100%;display:flex;align-items:center;justify-content:space-between;background:#041121de}
+      .orbit7 header{top:0;height:60px;font-size:19px}
+      .orbit7 footer{bottom:0;height:128px;flex-direction:column;justify-content:center;gap:4px;background:linear-gradient(transparent,#041121 18%)}
+      .orbit7 .chart{position:absolute;inset:60px 0 120px;overflow-y:auto;touch-action:pan-y;scrollbar-width:none;background:radial-gradient(ellipse at 80% 40%,#18538a59,transparent 70%)}
+      .orbit7 .world{position:absolute;display:flex;width:260px;align-items:center;gap:14px;text-align:left;font-size:18px;font-weight:700}
+      .orbit7 .sphere{width:110px;height:110px;flex:none;border-radius:50%;background-image:url(/assets/worlds-v7.jpg);background-size:300% 300%}
+      .orbit7 [aria-pressed=true] .sphere{outline:2px dashed #6ef5ff;outline-offset:5px;box-shadow:0 0 26px #0acaff66}
+      .orbit7 small{display:block;color:#b3cede;font-size:13px;margin-top:5px}
+      .orbit7 .go{font-size:21px;letter-spacing:3px;width:90%;background:radial-gradient(ellipse closest-side,#448ac059,transparent)}
+    `}</style>
+    <StarsBg density={2}/>
+    <div className="chart" ref={scroll} aria-label="滑動探索航線">
+      <div style={{height:y(-1)+90,position:"relative"}}>
+        <svg width="390" height="100%" style={{position:"absolute",pointerEvents:"none"}}>
+          {PLANETS.map(p=><path key={p.id} d={`M${x(p.id-1)} ${y(p.id-1)} C${x(p.id-1)} ${y(p.id)+36} ${x(p.id)} ${y(p.id)+103} ${x(p.id)} ${y(p.id)}`} fill="none" stroke={isPlanetUnlocked(p.id)?"#5bf5ff":"#73879c"} strokeWidth="3" strokeLinecap="round" strokeDasharray="1 10"/>)}
+        </svg>
+        <div className="world" style={{top:y(-1)-55,left:x(-1)-55}}><span className="sphere" style={{backgroundPosition:"100% 100%"}}/>地球</div>
+        {PLANETS.map(({id:i,name})=><button key={i} className="world" aria-pressed={i===id}
+          onClick={()=>{SFX.uiTap();select(i);}}
+          style={{padding:0,top:y(i)-55,left:i%2?x(i)-55:x(i)-205,flexDirection:i%2?"row":"row-reverse",textAlign:i%2?"left":"right"}}>
+          <span className="sphere" style={{backgroundPosition:(i%3)*50+"% "+Math.floor(i/3)*50+"%",filter:isPlanetUnlocked(i)?"none":"brightness(.52)"}}/>
+          <span>{name}<small>{isPlanetUnlocked(i)?progress(i):"尚未解鎖"}</small></span>
+        </button>)}
       </div>
     </div>
-  );
+    <header>
+      <button onClick={onBack} style={{width:66}}>‹ 基地</button>
+      <b>太陽系探索</b>
+      <button style={{width:66,fontSize:14}} onClick={()=>onPlanetLeaderboard(target)}>排行</button>
+    </header>
+    <footer>
+      <div style={{fontSize:14}}>{target.name} · {target.stages.length} 段任務 · {ROCKETS[rocketId].name}</div>
+      <small>{unlocked ? (rocketId<target.unlockRocket?"推力不足，建議換用 "+ROCKETS[target.unlockRocket].name:progress(id)) : needs?"需要研發 "+ROCKETS[target.unlockRocket].name:"請先征服 "+PLANETS[id-1]?.name}</small>
+      <button className="go" disabled={!unlocked} onClick={()=>{if(unlocked){SFX.uiTap();onSelect(target);}}}>{unlocked?"前往"+target.name+" 〉":"尚未解鎖"}</button>
+    </footer>
+  </main>;
 }
 
 // 修復費用：基礎費 × 火箭等級倍率
