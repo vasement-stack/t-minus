@@ -2,6 +2,7 @@
 // Copy audio.js to src/audio.js first, then use this as src/App.js
 
 import { useState, useEffect, useRef, createContext, useContext } from "react";
+import {abilities,pilot,absorb,pulse,recordRun,upgrades,fleetLevel} from "./survival";
 import { MoonBase } from "./MoonBase";
 import { MarsField, FIELD_TASKS, FIELD_HELP } from "./MarsField";
 import { SFX, Music, initAudio } from "./audio";
@@ -40,8 +41,11 @@ const ROCKETS = [
   { id:2, name:"T-3 獵戶", aspect:0.463, color:"#E08A3B", cost:1650,  osc:0.030 },
   { id:3, name:"T-4 巨神", aspect:0.428, color:"#9B6BD6", cost:9900,  osc:0.038 },
   { id:4, name:"T-5 永恆", aspect:0.443, color:"#2DD4BF", cost:35200, osc:0.048 },
+  { id:5,name:"T-6 時序",aspect:.312,color:"#efae66" },
+  { id:6,name:"T-7 幻影",aspect:.328,color:"#ba96ff" },
+  { id:7,name:"T-8 霜翼",aspect:.351,color:"#78dcff" },
+  { id:8,name:"T-9 日冕",aspect:.382,color:"#ffc853" },
 ];
-
 function RocketImg({rocket,height=120,glow=0,tilt=0,wear=0,style={},thrust="cruise",site=null}){
   const src="/assets/ship7-"+rocket.id+".webp";
   const boost=thrust==="boost";
@@ -153,10 +157,6 @@ const PLANETS = [
     { name:"夸父追日", type:"charge" },
   ]},
 ];
-
-// Cumulative clear-score needed to conquer each planet (and unlock the next).
-// Rises with difficulty: moon two 80% passes (160) clears it; later planets need more.
-const UNLOCK_THRESHOLD = [150, 180, 210, 250, 290, 330, 380, 999];
 
 // ═══ SKINNING ═══════════════════════════════════════════════════════════════
 // Per-planet visual theme: background sky, star tint, and the look of the
@@ -366,26 +366,28 @@ function LeaderboardPage({ mode="survival", planetId=0, planetName="", onBack })
 // ─── 生存挑戰 ─────────────────────────────────────────────────────────────────
 const SURVIVAL_DEBRIS_SKINS=["/assets/obs_moon_rock.png","/assets/obs_mars_dust.png","/assets/obs_jupiter_storm.png","/assets/obs_saturn_ice.png","/assets/obs_sun_plasma.png"];
 
-function SurvivalResult({ score,elapsed,wave,rocket,onBack,onRestart,onShowLeaderboard }) {
+function SurvivalResult({ run,onExplore,nextPlanet,score,elapsed,wave,rocket,onBack,onRestart,onShowLeaderboard }) {
   const [name,setName]=useState(getPlayerName());
   const [rank,setRank]=useState(null);
   const [uploading,setUploading]=useState(false);
   const [uploaded,setUploaded]=useState(false);
+  const [error,setError]=useState("");
 
   const doUpload=()=>{
     if(!name.trim()||uploading)return;
     savePlayerName(name.trim());
     setUploading(true);
     uploadSurvivalScore({ name:name.trim(),score,elapsed,wave,rocketId:rocket?.id??0 })
-      .then(r=>{ setRank(r); setUploaded(true); setUploading(false); })
-      .catch(()=>{ setUploaded(true); setUploading(false); });
+      .then(r=>{ setRank(r); setUploaded(r!==null);setError(r===null?"上傳失敗，請重試":"");setUploading(false); })
+      .catch(()=>{ setError("上傳失敗，請重試");setUploading(false); });
   };
 
   return (
-    <div style={{ position:"absolute",inset:0,zIndex:50,background:"rgba(0,0,0,0.93)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui" }}>
+    <div style={{ position:"absolute",inset:0,zIndex:50,background:"linear-gradient(#021328b0,#020918ed),url(/assets/space7.webp) right center/200% 100%",color:"white",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui" }}>
       <div style={{ textAlign:"center",padding:"0 24px",width:"100%",maxWidth:320 }}>
-        <img src="/assets/ui_explosion.png" alt="" style={{width:80,height:80,objectFit:"contain",marginBottom:8}}/>
-        <div style={{ fontSize:22,fontWeight:800,color:"#EF4444",marginBottom:4 }}>火箭墜毀！</div>
+        <div style={{fontSize:23,marginBottom:8}}>{run.record?"刷新個人紀錄":"航程結束"}</div>
+        <div style={{fontSize:14,color:"#b7deff",marginBottom:15}}>{rocket.name} · 最佳 {run.stats.best}s · +${run.reward}{run.bonus?"（含每日獎金）":""}</div>
+        <div style={{fontSize:13,color:"#f6cf8a",marginBottom:14}}>{run.stats.best>=180?"深空領航員":run.stats.best>=90?"風暴先鋒":run.stats.best>=30?"星際飛行員":"新航員"}{elapsed<run.stats.best?" · 距最佳差 "+(run.stats.best-elapsed)+" 秒":""}</div>
         <div style={{ background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:16,padding:"20px 24px",marginBottom:12 }}>
           <div style={{ display:"flex",justifyContent:"space-between",marginBottom:12 }}>
             <div><div style={{ fontSize:9,color:"rgba(255,255,255,0.35)",letterSpacing:1 }}>存活時間</div><div style={{ fontSize:32,fontWeight:900,color:"#34D399",fontFamily:"monospace" }}>{elapsed}s</div></div>
@@ -397,10 +399,10 @@ function SurvivalResult({ score,elapsed,wave,rocket,onBack,onRestart,onShowLeade
           </div>
           {!uploaded ? (
             <div>
-              <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginBottom:6,fontFamily:"monospace" }}>輸入名字上傳排行榜</div>
+              <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginBottom:6,fontFamily:"monospace" }}>{error||"輸入名字上傳排行榜"}</div>
               <div style={{ display:"flex",gap:8 }}>
                 <input value={name} onChange={e=>setName(e.target.value.slice(0,12))} placeholder="你的名字" maxLength={12}
-                  style={{ flex:1,background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:8,padding:"8px 10px",color:"#E8EDF2",fontSize:16,outline:"none",fontFamily:"system-ui" }}/>
+                  style={{ flex:1,minWidth:0,background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:8,padding:"8px 10px",color:"#E8EDF2",fontSize:16,outline:"none",fontFamily:"system-ui" }}/>
                 <button onClick={doUpload} disabled={!name.trim()||uploading}
                   style={{ padding:"8px 14px",background:name.trim()&&!uploading?"linear-gradient(135deg,#F5A623,#FF8C00)":"rgba(255,255,255,0.1)",border:"none",borderRadius:8,color:name.trim()&&!uploading?"#000":"rgba(255,255,255,0.3)",fontSize:12,fontWeight:800,cursor:name.trim()&&!uploading?"pointer":"not-allowed" }}>
                   {uploading?"...":"立刻留名"}
@@ -409,14 +411,15 @@ function SurvivalResult({ score,elapsed,wave,rocket,onBack,onRestart,onShowLeade
             </div>
           ) : (
             <div style={{ fontSize:13,color:"#F5A623",fontWeight:700,fontFamily:"monospace" }}>
-              {rank ? `🏆 全球第 ${rank} 名` : "✅ 已上傳"}
+              {rank ? `🏆 全球第 ${rank} 名` : "未達排行榜門檻"}
             </div>
           )}
         </div>
+        {nextPlanet&&<button style={{background:"transparent",border:0,color:"#a9defe",padding:14,cursor:"pointer"}} onClick={onExplore}>探索{nextPlanet.name} · {ROCKETS[nextPlanet.id+1].name} 〉<br/>{abilities[nextPlanet.id+1]}</button>}
         <div style={{ display:"flex",gap:10 }}>
           <button onClick={onBack} style={{ flex:1,background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:12,padding:"13px 0",color:"rgba(255,255,255,0.6)",fontSize:13,cursor:"pointer" }}>返回</button>
           <button onClick={onRestart} style={{ flex:1,background:"rgba(52,211,153,0.15)",border:"1px solid rgba(52,211,153,0.4)",borderRadius:12,padding:"13px 0",color:"#34D399",fontSize:13,fontWeight:700,cursor:"pointer" }}>再挑戰</button>
-          <button onClick={()=>onShowLeaderboard("survival")} style={{ flex:1,background:"linear-gradient(135deg,#F5A623,#FF8C00)",border:"none",borderRadius:12,padding:"13px 0",color:"#000",fontSize:13,fontWeight:800,cursor:"pointer" }}><img src="/assets/ui_trophy.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 榜單</button>
+          <button onClick={()=>onShowLeaderboard("survival")} style={{ flex:1,background:"#152232",border:"none",borderRadius:12,padding:"13px 0",color:"#c7dff4",fontSize:13,fontWeight:800,cursor:"pointer" }}><img src="/assets/ui_trophy.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 榜單</button>
         </div>
       </div>
     </div>
@@ -486,26 +489,28 @@ function Sling({planet,rocket,wear,stageIndex,totalStages,stageName,onBack,onCom
   </div>;
 }
 
-function PowerPick({wave,choose}){
+function PowerPick({wave,choose,power}){
   const [pick,setPick]=useState(0);
-  const options=[["能量護盾","抵擋一次撞擊","shield"],["時間扭曲","隕石減速 15%","slowland"],["資源磁鐵","擴大能源吸附範圍","radar"]];
+  const [options]=useState(()=>upgrades(power));
   return <div style={{position:"absolute",inset:0,zIndex:48,color:"white",textAlign:"center",background:"linear-gradient(#030e1c66,#021121eb 32%,#061323dd),url(/assets/space7.webp) right center/200% 100%"}}>
     <h2 style={{marginTop:95}}>第 {wave-1} 波完成</h2>
-    <p>選擇一項強化 · 持續至下一波結束</p>
+    <p>選擇一項強化 · 本局累積生效</p>
     {options.map(([title,description,icon],i)=><button key={title} aria-pressed={pick===i} onClick={()=>setPick(i)} style={{display:"flex",alignItems:"center",margin:"10px auto",gap:26,width:278,height:103,background:"none",color:"white",border:0,textAlign:"left",fontSize:18,cursor:"pointer"}}>
       <img alt="" src={"/assets/gear7-"+icon+".webp"} style={{width:64,padding:6,borderRadius:"50%",outline:pick===i?"2px dashed #5deaf8":"none"}}/>
       <span>{title}<small style={{display:"block",marginTop:6,color:"#b1d4eb",fontSize:14}}>{description}</small></span>
     </button>)}
-    <button onClick={()=>choose(pick)} style={{fontSize:20,color:"white",border:0,width:"90%",height:65,cursor:"pointer",background:"radial-gradient(ellipse closest-side,#3f86b277,transparent)"}}>確認強化 〉</button>
+    <button onClick={()=>choose(options[pick][3])} style={{fontSize:20,color:"white",border:0,width:"90%",height:65,cursor:"pointer",background:"radial-gradient(ellipse closest-side,#3f86b277,transparent)"}}>確認強化 〉</button>
   </div>;
 }
 
 
-function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
-  const power=useRef({paused:false,pick:-1,energy:0,shield:false});
+function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettle,onExplore,nextPlanet }){
+  const power=useRef(pilot(rocket.id));
   const [choosing,setChoosing]=useState(false);
-  const choose=pick=>{
-    power.current={paused:false,pick,energy:power.current.energy,shield:pick===0||!!power.current.earned};
+  const run=useRef(null);
+  const choose=apply=>{
+    if(!power.current.paused)return;
+    apply();power.current.paused=false;
     setChoosing(false);SFX.uiTap();
   };
   const [rocketX,setRocketX]=useState(GW/2);
@@ -526,11 +531,13 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     doneRef.current = false; // 確保每次 mount 都重置
     Music.play("flying");
     const getWave=()=>Math.min(10,Math.floor(elapsedRef.current/30)+1);
-    const getInterval=()=>Math.max(180,800-getWave()*80);
+    const storm=()=>elapsedRef.current>=90&&elapsedRef.current%90<10;
+    const getInterval=()=>Math.max(180,800-getWave()*80)*(storm() ? .72 : 1);
+    let deathTimer;
     const getFallSpeed=()=>2.5+getWave()*0.45;
     const spawn=()=>{
       if(doneRef.current)return;
-      if(power.current.paused){spawnRef.current=setTimeout(spawn,150);return;}
+      if(document.hidden||power.current.paused){spawnRef.current=setTimeout(spawn,150);return;}
       const size=24+Math.random()*32;
       const skin=SURVIVAL_DEBRIS_SKINS[Math.floor(Math.random()*SURVIVAL_DEBRIS_SKINS.length)];
       debrisRef.current.push({ energy:nextId.current%5===3,id:nextId.current++,skin,x:30+Math.random()*(GW-60),y:-size,size,vx:(Math.random()-0.5)*1.8,vy:getFallSpeed()*(0.8+Math.random()*0.5),rot:Math.random()*360,vr:(Math.random()-0.5)*7 });
@@ -541,44 +548,54 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     const tick=()=>{
       if(doneRef.current)return;
       const k=clk();
-      if(power.current.paused){frameRef.current=requestAnimationFrame(tick);return;}
-      rocketXRef.current+=(targetXRef.current-rocketXRef.current)*easeK(0.22,k);
+      if(document.hidden||power.current.paused){frameRef.current=requestAnimationFrame(tick);return;}
+      rocketXRef.current+=(targetXRef.current-rocketXRef.current)*easeK(power.current.turn,k);
       rocketXRef.current=Math.max(24,Math.min(GW-24,rocketXRef.current));
       setRocketX(rocketXRef.current);
       const rx=rocketXRef.current,ry=ROCKET_SCREEN_Y;
+      const p=power.current,t=elapsedRef.current;
       let hit=false;
       debrisRef.current=debrisRef.current.filter(d=>{
-        d.x+=d.vx*k; d.y+=d.vy*k*(power.current.pick===1?.85:1); d.rot+=d.vr*k;
+        const dt=d.energy?k:d.frozen>t?0:k*(1-p.slow)*(p.until>t ? .42 : 1);
+        if(t>=180&&t%180<10&&!d.energy)d.x+=(GW/2-d.x)*.003*dt;
+        d.x+=d.vx*dt;d.y+=d.vy*dt;d.rot+=d.vr*dt;
         const dx=d.x-rx,dy=d.y-ry,dist=Math.sqrt(dx*dx+dy*dy);
         if(d.energy){
-          if(power.current.pick===2&&dist<145)d.x+=(rx-d.x)*easeK(.14,k);
-          if(dist<(power.current.pick===2?83:34)){
-            const p=power.current;
-            if(++p.energy>=3){p.earned=true;p.shield=true;p.energy=0;}
+          if(p.range&&dist<90+p.range)d.x+=(rx-d.x)*easeK(.14,k);
+          if(dist<34+p.range*.6){
+            if(++p.energy>=3){p.shield+=p.charge;p.energy=0;}
             SFX.uiTap();return false;
           }
           return d.y<GH+60;
         }
-        if(dist<d.size*0.5+22&&!d.hit){ d.hit=true; hit=true; return false; }
+        if(p.id===5&&dist<136&&p.ready<=t){
+          p.until=t+2;p.ready=t+12;p.flash=t+2;p.event="時間減速";
+        }
+        if(dist<d.size*0.5+22){
+          if(absorb(p))SFX.cloudHit();
+          else hit=true;
+          return false;
+        }
         return d.y<GH+60;
       });
       setDebris([...debrisRef.current]);
-      if(hit&&power.current.shield){power.current.earned=false;power.current.shield=false;hit=false;SFX.cloudHit();}
       if(hit){
         doneRef.current=true;
         cancelAnimationFrame(frameRef.current); clearInterval(timerRef.current); clearTimeout(spawnRef.current);
         SFX.missionFail(); setHitFlash(true);
         const fe=elapsedRef.current,fw=Math.floor(fe/30)+1;
         setFinalElapsed(fe); setFinalWave(fw); setScore(Math.round(fe*10+Math.min(10,fw)*50));
-        setTimeout(()=>setDead(true),600);
+        run.current=onSettle(fe);
+        deathTimer=setTimeout(()=>setDead(true),600);
         return;
       }
       frameRef.current=requestAnimationFrame(tick);
     };
     frameRef.current=requestAnimationFrame(tick);
     timerRef.current=setInterval(()=>{
-      if(power.current.paused||doneRef.current)return;
+      if(document.hidden||power.current.paused||doneRef.current)return;
       elapsedRef.current+=1; setElapsed(elapsedRef.current);
+      debrisRef.current=pulse(power.current,debrisRef.current,rocketXRef.current,ROCKET_SCREEN_Y,elapsedRef.current);
       const w=Math.floor(elapsedRef.current/30)+1;
       if(elapsedRef.current%30===0){power.current.paused=true;setChoosing(true); waveRef.current=w; setWave(w); SFX.stageComplete(); }
     },1000);
@@ -587,6 +604,7 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
       cancelAnimationFrame(frameRef.current);
       clearInterval(timerRef.current);
       clearTimeout(spawnRef.current);
+      clearTimeout(deathTimer);
       debrisRef.current=[];
       elapsedRef.current=0;
       waveRef.current=1;
@@ -598,22 +616,23 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     const rect=el.getBoundingClientRect();
     targetXRef.current=Math.max(24,Math.min(GW-24,(clientX-rect.left)*(GW/rect.width)));
   };
-  const onTouchStart=(e)=>{ e.preventDefault(); setTargetFromClientX(e.touches[0].clientX); };
-  const onTouchMove=(e)=>{ e.preventDefault(); if(e.touches[0]) setTargetFromClientX(e.touches[0].clientX); };
-  if(choosing)return <PowerPick wave={Math.floor(elapsed/30)+1} choose={choose}/>;
+  const onTouchStart=e=>{if(!dead&&!e.target.closest("button,input"))setTargetFromClientX(e.touches[0].clientX)};
+  const onTouchMove=e=>{if(!dead&&e.touches[0])setTargetFromClientX(e.touches[0].clientX)};
+  const state=power.current;
+  if(choosing)return <PowerPick power={state} wave={Math.floor(elapsed/30)+1} choose={choose}/>;
   const waveColor=wave<=3?"#34D399":wave<=6?"#F5A623":"#EF4444";
 
   return (
     <div ref={containerRef}
       onTouchStart={onTouchStart} onTouchMove={onTouchMove}
-      onMouseDown={e=>setTargetFromClientX(e.clientX)}
-      onMouseMove={e=>{ if(e.buttons) setTargetFromClientX(e.clientX); }}
+      onMouseDown={e=>!dead&&setTargetFromClientX(e.clientX)}
+      onMouseMove={e=>{ if(!dead&&e.buttons) setTargetFromClientX(e.clientX); }}
       style={{ position:"relative",width:GW,maxWidth:"100%",height:GH,overflow:"hidden",userSelect:"none",fontFamily:"system-ui",touchAction:"none",background:"linear-gradient(180deg,#06060F,#0a1020)",margin:"0 auto" }}>
-      <div style={{position:"absolute",inset:0,background:"url(/assets/space7.webp) right center/200% 100%"}}/>
+      <div style={{position:"absolute",inset:0,background:"url(/assets/space7.webp) "+(Math.floor(elapsed/60)%2?"left":"right")+" center/200% 100%",filter:elapsed>=90&&elapsed%90<10?"sepia(.7)":"none"}}/>
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.35)",zIndex:30,pointerEvents:"none" }}/>}
       {debris.map(d=>d.energy?<div key={d.id} style={{position:"absolute",left:d.x-9,top:d.y-9,width:18,height:18,borderRadius:"50%",boxShadow:"0 0 12px #fdaf31",background:"#ffb32d",color:"#372100",textAlign:"center"}}>ϟ</div>:<Meteor key={d.id} d={d}/>)}
-      <div style={{position:"absolute",bottom:32,width:"100%",textAlign:"center",color:"#ffe6ad"}}>能源 {power.current.energy} / 3 · 集滿獲得護盾</div>
-      {power.current.shield&&<div style={{position:"absolute",left:rocketX-76,top:ROCKET_SCREEN_Y-76,width:152,height:152,border:"1px solid #77ffef",borderRadius:"50%",boxShadow:"inset 0 0 28px #50f9ffaa",zIndex:7}}/>}
+      <div style={{position:"absolute",bottom:22,width:"100%",textAlign:"center",color:"#ffe6ad",fontSize:14,zIndex:12}}>{state.flash>elapsed?state.event:elapsed>=180&&elapsed%180<10?"重力風暴":elapsed>=90&&elapsed%90<10?"隕石風暴":elapsed<6?"左右滑動閃避 · 收集能源":rocket.name} · 能源 {state.energy}/3 · 護盾 {state.shield}{state.clone?" + 分身":""}</div>
+      {power.current.shield>0&&<div style={{position:"absolute",left:rocketX-76,top:ROCKET_SCREEN_Y-76,width:152,height:152,border:"1px solid #77ffef",borderRadius:"50%",boxShadow:"inset 0 0 28px #50f9ffaa",zIndex:7}}/>}
       <div style={{ position:"absolute",left:rocketX,top:ROCKET_SCREEN_Y-58,transform:"translateX(-50%)",zIndex:8 }}>
         <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
       </div>
@@ -628,7 +647,11 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
           <div style={{ fontSize:9,color:"rgba(255,255,255,0.3)",fontFamily:"monospace" }}>存活時間</div>
         </div>
       </div>
-      {dead&&<SurvivalResult score={score} elapsed={finalElapsed} wave={finalWave} rocket={rocket}
+      <div style={{position:"absolute",left:16,right:16,top:68,background:"#acc9ec33",height:2}}>
+        <div style={{height:2,width:(elapsed%30)/30*100+"%",background:"#a1e1ee"}}/>
+        <small style={{display:"block",marginTop:5,color:"#deeeff",textShadow:"0 1px 3px black"}}>{30-elapsed%30} 秒後強化{state.slow>0?" · 減速 "+Math.round(state.slow*100)+"%":""}</small>
+      </div>
+      {dead&&<SurvivalResult run={run.current} onExplore={onExplore} nextPlanet={nextPlanet} score={score} elapsed={finalElapsed} wave={finalWave} rocket={rocket}
         onBack={onBack} onRestart={onRestart} onShowLeaderboard={onShowLeaderboard}/>}
     </div>
   );
@@ -1170,7 +1193,7 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
   const DURATION = TEST.on ? 12 : Math.round((10 + (120-10)*planet.id/7) * Math.pow(1.30, deficit));
   const [rocketX,setRocketX]=useState(GW/2), [timeLeft,setTimeLeft]=useState(DURATION);
   // HP：T1=1, T2=2...T5=5，護盾+1。用 ref 存計算好的值避免 closure 問題
-  const calcMaxHp = ()=> (rocket?.id ?? 0) + 1 + (activeItem==="shield" ? 1 : 0);
+  const calcMaxHp = ()=> Math.min(4,rocket?.id ?? 0) + 1 + (activeItem==="shield" ? 1 : 0);
   const MAX_HP = calcMaxHp();
   const [debris,setDebris]=useState([]), [hitFlash,setHitFlash]=useState(false);
   const [hp,setHp]=useState(MAX_HP);
@@ -1181,7 +1204,7 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
 
   useEffect(()=>{
     // 每次 mount 重新計算 HP（解決 Strict Mode / closure 問題）
-    const initHp = (rocket?.id ?? 0) + 1 + (activeItem==="shield" ? 1 : 0);
+    const initHp = Math.min(4,rocket?.id ?? 0) + 1 + (activeItem==="shield" ? 1 : 0);
     hpRef.current = initHp;
     setHp(initHp);
     Music.play("space");
@@ -1253,7 +1276,7 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
       if(!seconds){
         doneRef.current=true;
         clearInterval(timerRef.current); clearTimeout(spawnRef.current);cancelAnimationFrame(frameRef.current);
-        SFX.stageComplete();onComplete({score:100+hpRef.current*80});
+        SFX.stageComplete();onComplete({score:Math.min(stageCeiling("dodge",rocket),100+hpRef.current*80)});
       }else SFX.countdownBeep(seconds<=3);
     },1000);
 
@@ -1523,7 +1546,10 @@ function StageReady({ stage, children }) {
 // ═══ Mission result ════════════════════════════════════════════════════════════
 // Each sub-stage contributes score (0 if failed). The big stage passes only if
 // total score reaches ≥60% of the maximum possible — otherwise it fails with no funds.
-const STAGE_MAX_SCORE = { charge:300, tap:420, dodge:420, land:500 };
+function stageCeiling(type,rocket){
+  if(type==="dodge")return 100+(Math.min(4,rocket?.id??0)+1)*80;
+  return type==="tap"?420:type==="land"?500:300;
+}
 const PASS_RATIO = 0.60;
 // 月球是新手關，門檻放寬到 50%；其他星球維持 60%。
 const passRatioFor = (planet)=> planet?.id===0 ? 0.50 : PASS_RATIO;
@@ -1531,17 +1557,16 @@ const passRatioFor = (planet)=> planet?.id===0 ? 0.50 : PASS_RATIO;
 const missionFunds = (planet, ratio, passed)=> passed
   ? Math.round(planet.baseScore*0.45 + ratio*planet.baseScore*0.18)
   : Math.round(planet.baseScore*0.09);
-export function MissionResult({ progress=0,planet, rocket, stages, stageResults, onFinish, onBack }) {
+export function MissionResult({ onAward,progress=0,planet, rocket, stages, stageResults, onFinish, onBack }) {
   // Theoretical max = sum of each stage's ceiling.
   // 閃避關得分 = 100 + 剩餘 HP×80，HP 上限看火箭等級，所以滿分也照火箭算
-  const stageMax = (st)=> st.type==="dodge" ? 100 + ((rocket?.id ?? 0) + 1)*80 : (STAGE_MAX_SCORE[st.type]||300);
+  const stageMax = (st)=> stageCeiling(st.type,rocket);
   const maxScore = stages.reduce((s,st)=>s+stageMax(st), 0);
   const gotScore = stageResults.reduce((s,r)=>s+(r.failed?0:(r.score||0)), 0);
   const ratio = maxScore>0 ? Math.min(1, gotScore/maxScore) : 0;
   const pct = Math.round(ratio*100);
   const passRatio = passRatioFor(planet);
   const passed = ratio >= passRatio;
-  // Funds tuned so each rocket tier takes several passes: moon~2 for T2, jupiter~4 for T4.
   // Base reward by planet + a smaller performance bonus. failed runs receive a consolation reward.
   const funds = missionFunds(planet, ratio, passed);
   const failed = !passed;
@@ -1550,8 +1575,8 @@ export function MissionResult({ progress=0,planet, rocket, stages, stageResults,
   const [upload,setUpload]=useState("idle");
   const left=useRef(false);
   const grade=!passed?"未達標":ratio===1?"SSS":ratio>=.95?"S":ratio>=.85?"A":ratio>=.75?"B":"C";
-  const total=progress+(passed?pct:0);
-  const goal=UNLOCK_THRESHOLD[planet.id];
+
+  const reward=ROCKETS[planet.id+1];
   const leave=destination=>{
     if(left.current)return;
     left.current=true;
@@ -1566,7 +1591,12 @@ export function MissionResult({ progress=0,planet, rocket, stages, stageResults,
     const ok=await uploadMissionScore({name,planetId:planet.id,score:gotScore,pct,rocketId:rocket.id});
     setUpload(ok?"done":"error");
   }
+  const settled=useRef(false);
   useEffect(()=>{
+    if(!settled.current){
+      settled.current=true;
+      onAward?.(funds,passed,pct);
+    }
     if(failed)SFX.missionFail();
     else SFX.missionSuccess();
     return ()=>Music.stop();
@@ -1577,32 +1607,32 @@ export function MissionResult({ progress=0,planet, rocket, stages, stageResults,
       .report7:after{content:"";position:absolute;inset:0;background:linear-gradient(#020a15aa,transparent 14%,#031021e8 28%,#031021d9 65%,transparent 80%,#030b17 92%);z-index:-1}
       .report7 button{color:inherit;min-height:44px;font:inherit;cursor:pointer;border:0;background:none}
       .report7 button:disabled{opacity:.6}
-      .report7 ol{padding:0;margin:8px 30px;max-height:174px;overflow-y:auto;scrollbar-width:thin}
+      .report7 ol{padding:0;margin:8px 30px;max-height:148px;overflow-y:auto;scrollbar-width:thin}
       .report7 li{display:flex;align-items:center;justify-content:space-between;height:29px;font-variant-numeric:tabular-nums}
       .report7 footer{position:absolute;bottom:9px;width:100%}
       .report7 footer button{display:block;margin:auto}
       .report7 .retry{font-weight:650;font-size:20px;letter-spacing:3px;width:90%;background:radial-gradient(ellipse closest-side,#347bab88,transparent)}
     `}</style>
     <div style={{position:"absolute",inset:0,zIndex:-2}}>
-      {planet.id===1?<div style={{height:"100%",background:"url(/assets/storm7.webp) right center/200% 100%"}}/>:<><StarsBg/><PlanetSurface planetId={planet.id} reveal={.48}/></>}
+      {planet.id===1?<div style={{height:"100%",background:"url(/assets/storm7.webp) right center/200% 100%"}}/>:<><StarsBg/><div style={{position:"absolute",bottom:0,width:390,height:390,background:"url(/assets/terrain8.webp) "+(planet.id%3)*50+"% "+Math.floor(planet.id/3)*50+"% /300% 300%",opacity:.58}}/></>}
     </div>
     <h1 style={{fontSize:23,letterSpacing:3,margin:"20px 0 6px"}}>{planet.name}任務{passed?"完成":"結束"}</h1>
     <div style={{fontSize:18,color:"#ffd580",letterSpacing:6}}>{!passed?"☆☆☆":ratio>=.85?"★★★":ratio>=.75?"★★☆":"★☆☆"}</div>
     <div style={{fontSize:27,margin:"4px 0"}}><b style={{fontSize:passed?44:26,color:passed?"#ffda8b":"#ffc09a"}}>{grade}</b>　{pct}%</div>
-    <div style={{fontSize:13,color:"#c1e9ff"}}>{gotScore} / {maxScore} 分　·　通關門檻 {Math.round(passRatio*100)}%{stages.length>6?"　↕ 滑動明細":""}</div>
+    <div style={{fontSize:13,color:"#c1e9ff"}}>{gotScore} / {maxScore} 分　·　通關門檻 {Math.round(passRatio*100)}%{stages.length>5?"　↕ 滑動明細":""}</div>
     <ol aria-label="任務成績">{stageResults.map((r,i)=><li key={i}>
       <span>{stages[i].name}</span><span style={{color:r.failed?"#ffab94":"#fff"}}>{r.failed?"失敗":r.score||0} / {stageMax(stages[i])}</span>
     </li>)}</ol>
     <b style={{color:"#ffdb86",fontSize:19}}>獎金 +${funds.toLocaleString()}</b>
-    <div style={{margin:"10px 30px 5px"}}>{planet.name}探索　{planet.isBoss?total+" 點":total>=goal?"已征服":total+" / "+goal}</div>
-    {!planet.isBoss&&<div style={{margin:"0 30px",height:3,background:"#859bb066"}}><div style={{height:3,width:Math.min(100,total/goal*100)+"%",background:"#59eafa"}}/></div>}
+    <div style={{margin:"8px 12px 0",color:"#aaddff"}}>{passed?"已解鎖":progress?"已擁有":"通關解鎖"} {reward.name} · {abilities[reward.id].split(" · ")[0]}</div>
     {passed&&<div style={{marginTop:7}}>
       {upload==="done"?<span>已上傳排行榜</span>:<>
         <input aria-label="排行榜名字" placeholder="排行榜名字" maxLength={12} value={missionName} onChange={e=>setMissionName(e.target.value)} style={{width:124,fontSize:16,color:"white",border:0,borderBottom:"1px solid #90cbea",background:"#041328aa",padding:6}}/>
         <button disabled={!missionName.trim()||upload==="sending"} onClick={submit}>{upload==="sending"?"上傳中…":upload==="error"?"失敗，重試":"上傳排名 〉"}</button>
       </>}
     </div>}
-    <footer><button className="retry" onClick={()=>leave("mission")}>再次挑戰 〉</button><button onClick={()=>leave("planets")}>返回星圖</button></footer>
+    {passed&&<RocketImg rocket={reward} height={82} glow={8} thrust={null} style={{margin:"8px auto 0",transform:"rotate(32deg)"}}/>}
+    <footer>{passed&&<button className="retry" onClick={()=>leave("survival")}>駕駛 {reward.name} 挑戰生存 〉</button>}<button onClick={()=>leave("mission")}>再次挑戰 〉</button><button onClick={()=>leave("planets")}>返回星圖</button></footer>
   </main>;
 }
 
@@ -1760,7 +1790,7 @@ function SuccessBanner({ stageName, score, onDone }) {
 }
 
 
-function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, onFinish, onBack }) {
+function Mission({ onAward,progress=0,planet, rocket, wear=0, inventory={}, onUseItem, onFinish, onBack }) {
   const stages=planet.stages;
   const [stageIdx,setStageIdx]=useState(0);
   const [stageResults,setStageResults]=useState([]);
@@ -1820,7 +1850,7 @@ function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, o
     setFailBanner({ stageName: stages[curIdx]?.name||"", reason: reasonStr, hasRetry, curIdx });
   };
 
-  if(showResult) return <MissionResult progress={progress} planet={planet} rocket={rocket} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
+  if(showResult) return <MissionResult onAward={onAward} progress={progress} planet={planet} rocket={rocket} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
 
   const stage=stages[stageIdx];
   const k=`${planet.id}-${stageIdx}-${retryKey}`; // retryKey 讓重試卡也能強制 remount
@@ -1841,9 +1871,9 @@ function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, o
 
   // TEST MODE: instant-win helpers so you can race to the final stage/planet
   // without playing every sub-stage. Each gives full marks for the stage(s).
-  const skipStage=()=>{ completeStage({ score: STAGE_MAX_SCORE[stage.type]||300, perfect:true }); };
+  const skipStage=()=>{ completeStage({ score: stageCeiling(stage.type,rocket), perfect:true }); };
   const winAll=()=>{
-    const results=stages.map(st=>({ score: STAGE_MAX_SCORE[st.type]||300, perfect:true }));
+    const results=stages.map(st=>({ score: stageCeiling(st.type,rocket), perfect:true }));
     setStageResults(results); setShowResult(true);
   };
   const testBar = TEST.on ? (
@@ -1939,10 +1969,9 @@ function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, o
 }
 
 // ─── Shell screens ─────────────────────────────────────────────────────────────
-function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, rocketId, maxRocket=0, onSelectRocket, launches, rocketUses={}, onReset, inventory={}, onWatchAd, adCount=0 }) {
+function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, funds, rocketId, maxRocket=0, onSelectRocket, launches, rocketUses={}, onReset, inventory={}, onWatchAd, adCount=0 }) {
   const rocket=ROCKETS[rocketId];
   const wear=wearLevel(rocketUses[rocketId]||0);
-  const next=ROCKETS[maxRocket+1], pct=next?Math.min(100,(funds/next.cost)*100):100;
   const canPrev=rocketId>0, canNext=rocketId<maxRocket;
   const startedRef=useRef(false);
   const [adCountLocal,setAdCountLocal]=useState(adCount);
@@ -1969,10 +1998,10 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
       <section className="launch7" aria-label="發射基地">
 
         <div style={{position:"absolute",inset:"16px 20px auto",display:"flex",justifyContent:"space-between",fontSize:13}}>
-          <span>發射 {launches} 次</span><strong style={{color:"#ffcf80"}}>${funds.toLocaleString()}</strong>
+          <span>最佳 {stats.best||0}s · {stats.runs||0} 局</span><strong style={{color:"#ffcf80"}}>${funds.toLocaleString()}</strong>
         </div>
         <div style={{position:"relative",marginTop:51,fontSize:49,fontStyle:"italic",fontWeight:950,letterSpacing:3}}>T-MINUS</div>
-        <div style={{letterSpacing:9,fontSize:13}}>火箭倒數</div>
+        <div style={{letterSpacing:9,fontSize:13}}>生存挑戰</div>
         <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
           <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
           <RocketImg rocket={rocket} wear={wear} thrust={null} site="base" height={266} glow={9}/>
@@ -1980,56 +2009,33 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
         </div>
         <div style={{position:"relative"}}>
           <strong style={{fontSize:19,letterSpacing:2}}>{rocket.name}</strong>
-          <div style={{fontSize:13,margin:"6px 0",color:wear>=2?"#ffba81":"#bcdaef"}}>{WEAR_LABEL[wear]} · {next ? next.name+" 研發 "+Math.floor(pct)+"%" : "已達最高型號"}</div>
+          <div style={{fontSize:13,margin:"6px 0",color:wear>=2?"#ffba81":"#bcdaef"}}>{abilities[rocketId]}</div>
           <button className="launch" onClick={()=>{SFX.uiTap();onLaunch();}}>準備發射  〉</button>
         </div>
+        <div style={{fontSize:12,color:"#bad8ea",marginTop:4}}>每日挑戰 · 存活 60 秒 {stats.daily===new Date().toDateString()?"已完成 ✓":"獎金 $300"}</div>
         <nav aria-label="基地功能">
-          {[[onSurvival,"生存挑戰","rocket_launch"],[onRnD,"研發中心","wrench_gear"],[onLeaderboard,"排行榜","trophy"]].map(([action,label,icon])=>(
+          {[[onExplore,"星球探索","rocket_launch"],[onRnD,"研發中心","wrench_gear"],[onLeaderboard,"排行榜","trophy"]].map(([action,label,icon])=>(
             <button key={label} onClick={()=>{SFX.uiTap();action?.();}}><img src={"/assets/ui_"+icon+".png"} alt=""/>{label}</button>
           ))}
         </nav>
       </section>
-      <div style={{position:"absolute",left:20,right:20,top:526,maxHeight:92,overflowY:"auto"}}>
-        {/* 道具欄 + 看廣告 */}
-        <div style={{ marginTop:8,background:"rgba(255,255,255,0.03)",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 14px" }}>
-          <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8 }}>
-            <div style={{ fontSize:9,color:C.inkDim,letterSpacing:2,fontFamily:"monospace" }}>道具欄 ({Object.values(inventory).reduce((a,b)=>a+b,0)}/{MAX_INVENTORY})</div>
-            <button onClick={()=>{ SFX.uiTap(); onWatchAd&&onWatchAd(item=>{ setAdCountLocal(todayAdCount()); }); }}
-              style={{ fontSize:10,color:adCountLocal>=MAX_AD_PER_DAY?C.inkDim:C.amber,background:"transparent",border:`1px solid ${adCountLocal>=MAX_AD_PER_DAY?"rgba(255,255,255,0.1)":"rgba(245,166,35,0.4)"}`,borderRadius:8,padding:"3px 10px",cursor:adCountLocal>=MAX_AD_PER_DAY?"not-allowed":"pointer",fontFamily:"monospace" }}>
-              <><img src="/assets/ui_play_screen.png" alt="" style={{width:14,height:14,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 看廣告換道具 ({MAX_AD_PER_DAY-adCountLocal}次)</>
-            </button>
-          </div>
-          <div style={{ display:"flex",gap:8,flexWrap:"wrap" }}>
-            {ITEMS.filter(it=>it.id!=="retry").map(it=>{
-              const count=inventory[it.id]||0;
-              if(count===0) return null;
-              return (
-                <div key={it.id} style={{ display:"flex",alignItems:"center",gap:4,background:`${it.color}18`,border:`1px solid ${it.color}44`,borderRadius:8,padding:"4px 8px" }}>
-                  <img src={it.img} alt={it.name} style={{ width:18,height:18,objectFit:"contain" }}/>
-                  <span style={{ fontSize:10,color:it.color,fontWeight:700 }}>{it.name}</span>
-                  {count>1&&<span style={{ fontSize:9,color:C.inkDim }}>×{count}</span>}
-                </div>
-              );
-            })}
-            {ITEMS.filter(it=>it.id!=="retry").every(it=>!(inventory[it.id]>0))&&(
-              <div style={{ fontSize:10,color:"rgba(255,255,255,0.2)",fontFamily:"monospace" }}>尚無道具，看廣告獲得</div>
-            )}
-          </div>
-        </div>
+      <div style={{position:"absolute",left:22,right:22,top:557,display:"flex",alignItems:"center",justifyContent:"space-between",color:"#b4c8dd",fontSize:13}}>
+        <button onClick={onRnD} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}}>已解鎖 {maxRocket+1} / 9 艘　›</button>
+        <button disabled={adCountLocal>=MAX_AD_PER_DAY} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}} onClick={()=>{SFX.uiTap();onWatchAd?.(()=>setAdCountLocal(todayAdCount()));}}>看廣告換探索道具 · {MAX_AD_PER_DAY-adCountLocal} 次</button>
       </div>
     </div>
   );
 }
 
-function PlanetSelect({ onSelect, onBack, funds, rocketId, isPlanetUnlocked, planetNeedsBetterRocket, maxPlanetCleared, planetProgress={}, onPlanetLeaderboard }) {
+function PlanetSelect({ onSelect, onBack, rocketId, isPlanetUnlocked, maxPlanetCleared, onPlanetLeaderboard }) {
   const [id,select]=useState(Math.min(maxPlanetCleared+1,PLANETS.length-1));
   const scroll=useRef(null);
   const x=i=>i%2===0?272:110;
   const y=i=>105+(7-i)*139;
   const target=PLANETS[id];
   const unlocked=isPlanetUnlocked(id);
-  const needs=planetNeedsBetterRocket(id);
-  const progress=i=>i<=maxPlanetCleared?'已征服 ✓':PLANETS[i].isBoss?'最終挑戰':(planetProgress[i]||0)+' / '+UNLOCK_THRESHOLD[i];
+
+  const progress=i=>i<=maxPlanetCleared?"已征服 ✓":"首勝解鎖 "+ROCKETS[i+1].name;
   useEffect(()=>{
     const el=scroll.current;
     el.scrollTop=y(id)-el.clientHeight/2;
@@ -2070,8 +2076,8 @@ function PlanetSelect({ onSelect, onBack, funds, rocketId, isPlanetUnlocked, pla
       <button style={{width:66,fontSize:14}} onClick={()=>onPlanetLeaderboard(target)}>排行</button>
     </header>
     <footer>
-      <div style={{fontSize:14}}>{target.name} · {target.stages.length} 段任務 · {ROCKETS[rocketId].name}</div>
-      <small>{unlocked ? (rocketId<target.unlockRocket?"推力不足，建議換用 "+ROCKETS[target.unlockRocket].name:progress(id)) : needs?"需要研發 "+ROCKETS[target.unlockRocket].name:"請先征服 "+PLANETS[id-1]?.name}</small>
+      <div style={{fontSize:15}}>{id<=maxPlanetCleared?"已解鎖":"通關解鎖"} {ROCKETS[id+1].name}</div>
+      <small>{abilities[id+1]}{unlocked&&rocketId<target.unlockRocket?" · 推力不足":""}{!unlocked?" · 先征服"+PLANETS[id-1].name:""}</small>
       <button className="go" disabled={!unlocked} onClick={()=>{if(unlocked){SFX.uiTap();onSelect(target);}}}>{unlocked?"前往"+target.name+" 〉":"尚未解鎖"}</button>
     </footer>
   </main>;
@@ -2088,18 +2094,18 @@ function repairCost(rocketId, wear) {
 // 道具購買價格
 const ITEM_PRICES = { radar:1200, shield:1500, retry:2000, widen:1200, lightning:1800, slowland:1500 };
 
-function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuyItem, inventory={} }) {
+function RnD({ onBack, funds, rocketId, rocketUses={}, onExplore, onRepair, onBuyItem, inventory={} }) {
   const [shop,setShop]=useState(false);
-  const last=Math.min(rocketId+1,ROCKETS.length-1);
-  const [model,setModel]=useState(()=>rocketUses[rocketId]?rocketId:last);
+  const last=ROCKETS.length-1;
+  const [model,setModel]=useState(()=>rocketUses[rocketId]?rocketId:Math.min(rocketId+1,last));
   const [selected,setSelected]=useState(0);
   const [notice,setNotice]=useState("");
   const rocket=ROCKETS[model], item=ITEMS[selected];
   const owned=model<=rocketId;
   const wear=owned?wearLevel(rocketUses[model]||0):0;
   const count=Object.values(inventory).reduce((sum,n)=>sum+n,0);
-  const price=shop?ITEM_PRICES[item.id]:owned?(wear?repairCost(model,wear):0):rocket.cost;
-  const blocked=shop&&count>=MAX_INVENTORY?"道具欄已滿":!price?"機體完好":funds<price?"尚差 $"+(price-funds).toLocaleString():"";
+  const price=shop?ITEM_PRICES[item.id]:owned?(wear?repairCost(model,wear):0):0;
+  const blocked=!shop&&!owned?"":shop&&count>=MAX_INVENTORY?"道具欄已滿":!price?"機體完好":funds<price?"尚差 $"+(price-funds).toLocaleString():"";
   function switchTo(change,value){
     SFX.uiTap();
     setNotice("");
@@ -2115,8 +2121,7 @@ function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuy
       onRepair(model,price);
       setNotice("維修完成");
     }else{
-      onUnlock(rocket);
-      setNotice("已研發並選用 "+rocket.name);
+      onExplore();
     }
   }
   return <main className={'bay7'+(shop?' stock':'')}>
@@ -2165,9 +2170,9 @@ function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuy
       <h2>{rocket.name}</h2>
     </section>}
     <div className="decision">
-      <div>{shop?item.name+" · "+item.desc:owned?WEAR_LABEL[wear]:"下一代火箭"}</div>
-      <div style={{color:"#ffd7a2",height:23,marginTop:5}}>{price>0?(shop?"單價":owned?"維修費用":"研發費用")+" $"+price.toLocaleString():"已擁有"}</div>
-      <button disabled={!!blocked} onClick={confirm}>{blocked||(shop?"購買道具 〉":owned?"維修火箭 〉":"研發火箭 〉")}</button>
+      <div>{shop?item.name+" · "+item.desc:owned?WEAR_LABEL[wear]+" · "+abilities[model]:abilities[model]}</div>
+      <div style={{color:"#ffd7a2",height:23,marginTop:5}}>{price>0?(shop?"單價":owned?"維修費用":"研發費用")+" $"+price.toLocaleString():owned?"已擁有":"通關"+PLANETS[model-1].name+"解鎖"}</div>
+      <button disabled={!!blocked} onClick={confirm}>{blocked||(shop?"購買道具 〉":owned?"維修火箭 〉":"前往星球探索 〉")}</button>
       <div role="status" style={{fontSize:13,color:"#8ef2dc"}}>{notice}</div>
     </div>
     <nav aria-label="研發功能">
@@ -2216,20 +2221,18 @@ export default function App() {
   const saved = (typeof window!=="undefined") ? loadSave() : null;
   const [screen,setScreen]=useState("home");
   const [playerName]=useState(getPlayerName());
+  const [missionKey,setMissionKey]=useState(0);
   const [survivalKey,setSurvivalKey]=useState(0); // 重新挑戰用
   const [leaderboardMode,setLeaderboardMode]=useState("survival");
   const [leaderboardPlanet,setLeaderboardPlanet]=useState(null);
   const [planet,setPlanet]=useState(null);
   const [funds,setFunds]=useState(saved?.funds ?? 0);
-  // maxRocket = highest tier OWNED (unlocks via R&D). rocketId = currently SELECTED
-  // rocket for missions (can be any 0..maxRocket). Buying a new rocket bumps maxRocket
-  // and auto-selects it, but you can switch back to older rockets from the base.
-  const [maxRocket,setMaxRocket]=useState(saved?.maxRocket ?? saved?.rocketId ?? 0);
-  const [rocketId,setRocketId]=useState(saved?.rocketId ?? 0);
+  const [stats,setStats]=useState(saved?.survival||{});
+  const [maxRocket,setMaxRocket]=useState(()=>fleetLevel(saved?.planetProgress,Math.max(saved?.maxRocket||0,saved?.rocketId||0)));
+  const [rocketId,setRocketId]=useState(Math.min(maxRocket,Math.max(0,saved?.rocketId||0)));
   const [launches,setLaunches]=useState(saved?.launches ?? 0);
   const [rocketUses,setRocketUses]=useState(saved?.rocketUses ?? {}); // {rocketId: timesUsed} → battle damage
-  // Cumulative clear-score per planet id: {0: 165, 1: 80, ...}. A planet counts as
-  // "cleared" once its total reaches UNLOCK_THRESHOLD[id]. Each pass adds its %.
+  // Positive totals are prior successful missions, including pre-upgrade saves.
   const [planetProgress,setPlanetProgress]=useState(saved?.planetProgress ?? {});
   // inventory: { itemId: count } e.g. { radar:1, retry:2 }
   const [inventory,setInventory]=useState(saved?.inventory ?? {});
@@ -2280,23 +2283,22 @@ export default function App() {
   // Persist a snapshot. Called only at big-stage checkpoints (not mid-mission).
   const persist=(over={})=>{
     writeSave({
-      funds, maxRocket, rocketId, launches, rocketUses, planetProgress, inventory,
+      ...saved, survival:stats, funds, maxRocket, rocketId, launches, rocketUses, planetProgress, inventory,
       savedAt: Date.now(), ...over,
     });
   };
 
-  // A planet is "conquered" once accumulated clear-score ≥ its threshold.
-  const isPlanetConquered=(pid)=> (planetProgress[pid]||0) >= UNLOCK_THRESHOLD[pid];
-  // Highest conquered planet (for gating the next one).
-  const maxPlanetCleared = (()=>{ let m=-1; for(let i=0;i<PLANETS.length;i++){ if(isPlanetConquered(i)) m=i; else break; } return m; })();
-
-  const isPlanetUnlocked=(pid)=>{
-    const prog = pid===0 || pid<=maxPlanetCleared+1;       // story progress
-    const tier = maxRocket >= PLANETS[pid].unlockRocket;    // owns a strong-enough rocket
-    return prog && tier;
+  const maxPlanetCleared=fleetLevel(planetProgress)-1;
+  const isPlanetUnlocked=pid=>pid<=maxPlanetCleared+1;
+  const nextPlanet=PLANETS[maxPlanetCleared+1];
+  const settleRun=seconds=>{
+    const result=recordRun(stats,seconds);
+    const nf=funds+result.reward;
+    setStats(result.stats);
+    setFunds(nf);
+    persist({survival:result.stats,funds:nf});
+    return {...result,record:seconds>(stats.best||0)};
   };
-  // Does the player have progress but lack the rocket? (used to nudge upgrade)
-  const planetNeedsBetterRocket=(pid)=> (pid===0||pid<=maxPlanetCleared+1) && maxRocket < PLANETS[pid].unlockRocket;
   const currentWear=wearLevel(rocketUses[rocketId]||0);
   const viewScale=useViewScale();
 
@@ -2304,23 +2306,31 @@ export default function App() {
     <div style={{ position:"fixed",inset:0,background:"#06060F",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden" }}>
     <div style={{ position:"relative",width:GW*viewScale,height:GH*viewScale,flexShrink:0 }}>
     <div style={{ position:"absolute",top:0,left:0,width:GW,height:GH,transform:`scale(${viewScale})`,transformOrigin:"top left",overflow:["leaderboard","planets","rnd"].includes(screen)?"auto":"hidden" }} onClick={initAudio}>
-      {screen==="home"&&<Home onLaunch={()=>setScreen("planets")} onRnD={()=>setScreen("rnd")}
-        onSurvival={()=>{ setScreen("survival"); }}
+      {screen==="home"&&<Home stats={stats} onLaunch={()=>setScreen("survival")} onRnD={()=>setScreen("rnd")}
+        onExplore={()=>setScreen("planets")}
         onLeaderboard={()=>{ setLeaderboardMode("survival"); setLeaderboardPlanet(null); setScreen("leaderboard"); }}
         playerName={playerName} funds={funds} rocketId={rocketId} maxRocket={maxRocket} onSelectRocket={(id)=>{ const nid=Math.max(0,Math.min(maxRocket,id)); setRocketId(nid); SFX.uiTap(); persist({ rocketId:nid }); }} launches={launches} rocketUses={rocketUses} inventory={inventory} adCount={adCount} onWatchAd={watchAd} onReset={()=>{ clearSave(); setFunds(0); setMaxRocket(0); setRocketId(0); setLaunches(0); setRocketUses({}); setPlanetProgress({}); setInventory({}); }}/>}
-      {screen==="planets"&&<PlanetSelect onSelect={p=>{setPlanet(p);setScreen("mission");}} onBack={()=>setScreen("home")} funds={funds} rocketId={rocketId} isPlanetUnlocked={isPlanetUnlocked} planetNeedsBetterRocket={planetNeedsBetterRocket} maxPlanetCleared={maxPlanetCleared} planetProgress={planetProgress} onPlanetLeaderboard={p=>{ setLeaderboardMode("mission"); setLeaderboardPlanet(p); setScreen("leaderboard"); }}/>}
-      {screen==="mission"&&planet&&<Mission key={launches} progress={planetProgress[planet.id]||0} planet={planet} rocket={ROCKETS[rocketId]} wear={currentWear} inventory={inventory} onUseItem={useItem} onFinish={(e,passed,pct,destination)=>{
+      {screen==="planets"&&<PlanetSelect onSelect={p=>{setPlanet(p);setScreen("mission");}} onBack={()=>setScreen("home")} funds={funds} rocketId={rocketId} isPlanetUnlocked={isPlanetUnlocked} maxPlanetCleared={maxPlanetCleared} planetProgress={planetProgress} onPlanetLeaderboard={p=>{ setLeaderboardMode("mission"); setLeaderboardPlanet(p); setScreen("leaderboard"); }}/>}
+      {screen==="mission"&&planet&&<Mission key={missionKey} progress={planetProgress[planet.id]||0} planet={planet} rocket={ROCKETS[rocketId]} wear={currentWear} inventory={inventory} onUseItem={useItem} onAward={(e,passed,pct)=>{
         const nf=funds+e, nl=launches+1;
         // 只有失敗才戰損，過關不磨損火箭
         const nu=passed ? rocketUses : {...rocketUses,[rocketId]:(rocketUses[rocketId]||0)+1};
         // Only a passing run (≥60%) adds its score toward conquering the planet.
         const np={...planetProgress}; if(passed){ np[planet.id]=(np[planet.id]||0)+(pct||0); }
         setFunds(nf); setLaunches(nl); setRocketUses(nu); setPlanetProgress(np);
-        persist({ funds:nf, launches:nl, rocketUses:nu, planetProgress:np }); // checkpoint save
+        const owned=passed?Math.max(maxRocket,planet.id+1):maxRocket;
+        setMaxRocket(owned);
+        persist({funds:nf,launches:nl,rocketUses:nu,planetProgress:np,maxRocket:owned});
+      }} onFinish={(e,passed,pct,destination)=>{
+        if(passed&&destination==="survival"){
+          setRocketId(planet.id+1);
+          persist({rocketId:planet.id+1});
+        }
+        if(destination==="mission")setMissionKey(k=>k+1);
         setScreen(destination);
       }} onBack={()=>setScreen("planets")}/>}
       {screen==="rnd"&&<RnD onBack={()=>setScreen("home")} funds={funds} rocketId={maxRocket} rocketUses={rocketUses} inventory={inventory}
-        onUnlock={r=>{ if(funds>=r.cost){ const nf=funds-r.cost; setFunds(nf); setMaxRocket(r.id); setRocketId(r.id); persist({ funds:nf, maxRocket:r.id, rocketId:r.id }); } }}
+        onExplore={()=>setScreen("planets")}
         onRepair={(rid,cost)=>{ if(funds>=cost){ const nf=funds-cost; const nu={...rocketUses,[rid]:0}; setFunds(nf); setRocketUses(nu); persist({ funds:nf, rocketUses:nu }); } }}
         onBuyItem={(itemId,price)=>{
           const total=Object.values(inventory).reduce((a,b)=>a+b,0);
@@ -2330,7 +2340,7 @@ export default function App() {
             setFunds(nf); setInventory(ni); persist({ funds:nf, inventory:ni });
           }
         }}/>}
-      {screen==="survival"&&<SurvivalMode key={survivalKey} rocket={ROCKETS[rocketId]} wear={2} playerName={playerName}
+      {screen==="survival"&&<SurvivalMode key={survivalKey} rocket={ROCKETS[rocketId]} wear={currentWear} onSettle={settleRun} nextPlanet={nextPlanet} onExplore={()=>setScreen("planets")}
         onBack={()=>setScreen("home")}
         onRestart={()=>setSurvivalKey(k=>k+1)}
         onShowLeaderboard={(mode,planet)=>{ setLeaderboardMode(mode); setLeaderboardPlanet(planet||null); setScreen("leaderboard"); }}/>}

@@ -84,14 +84,15 @@ export async function uploadSurvivalScore({ name, score, elapsed, wave, rocketId
   try {
     const top = await runQuery("survival_scores", "score", MAX_RANK);
     const cutoff = top.length >= MAX_RANK ? top[top.length-1].score : 0;
-    if (top.length >= MAX_RANK && score <= cutoff) return null;
+    if (top.length >= MAX_RANK && score <= cutoff) return 0;
 
-    await fetch(`${BASE_URL}/survival_scores?key=${API_KEY}`, {
+    const response=await fetch(`${BASE_URL}/survival_scores?key=${API_KEY}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(toFirestore({ name, score, elapsed, wave, rocketId, createdAt: Date.now() })),
     });
 
+    if(!response.ok)return null;
     // 上傳後清除快取，讓下次查詢拿到最新資料
     await setCache("survival", null);
 
