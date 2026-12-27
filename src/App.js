@@ -1867,7 +1867,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
     const types = ITEM_STAGE_TYPES[it.id];
     return !types || types.includes(stage?.type);
   });
-  const p={ key:k, planet,rocket,wear,inventory,stage,stageName:stage.name,stageIndex:stageIdx,totalStages:stages.length,underpowered,deficit,onBack,onComplete:completeStage,onFail:failStage,activeItem,pausedRef };
+  const p={ planet,rocket,wear,inventory,stage,stageName:stage.name,stageIndex:stageIdx,totalStages:stages.length,underpowered,deficit,onBack,onComplete:completeStage,onFail:failStage,activeItem,pausedRef };
 
   // TEST MODE: instant-win helpers so you can race to the final stage/planet
   // without playing every sub-stage. Each gives full marks for the stage(s).
@@ -1885,11 +1885,11 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
 
   // Route by engine type
   const StageEl =
-    stage.type==="charge" ? <ChargeStage {...p}/> :
-    stage.type==="tap"    ? <Stage2_Booster {...p}/> :
-    stage.type==="dodge"  ? <Stage3_Exosphere {...p}/> :
-    stage.type==="land"   ? <Stage4_Orbit {...p}/> :
-    <Stage2_Booster {...p}/>;
+    stage.type==="charge" ? <ChargeStage key={k} {...p}/> :
+    stage.type==="tap"    ? <Stage2_Booster key={k} {...p}/> :
+    stage.type==="dodge"  ? <Stage3_Exosphere key={k} {...p}/> :
+    stage.type==="land"   ? <Stage4_Orbit key={k} {...p}/> :
+    <Stage2_Booster key={k} {...p}/>;
   // 道具選擇器（疊在小關畫面上）
   const itemPickerUI = showItemPicker ? (
     <div style={{ position:"absolute",inset:0,zIndex:60,background:"rgba(0,0,0,0.88)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui" }}>
@@ -2116,90 +2116,93 @@ function repairCost(rocketId, wear) {
 const ITEM_PRICES = { radar:1200, shield:1500, retry:2000, widen:1200, lightning:1800, slowland:1500 };
 
 function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuyItem, inventory={} }) {
-  return (
-    <div style={{ background:"#010407",height:"100%",maxHeight:"100%",fontFamily:"system-ui",color:C.ink,display:"flex",flexDirection:"column",position:"relative",overflow:"hidden" }}>
-      <StarsBg/>
-      <div style={{ padding:"14px 20px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:`1px solid ${C.border}`,position:"relative",zIndex:2 }}>
-        <button onClick={()=>{ SFX.uiTap(); onBack(); }} style={{ background:"none",border:"none",color:C.inkDim,fontSize:22,cursor:"pointer",padding:0 }}>←</button>
-        <span style={{ fontWeight:700,fontSize:12,letterSpacing:2,fontFamily:"monospace",display:"flex",alignItems:"center",gap:6 }}><img src="/assets/ui_wrench_gear.png" alt="" style={{width:18,height:18,objectFit:"contain"}}/> R&D CENTER</span>
-        <div style={{ flex:1 }}/><span style={{ color:C.amber,fontSize:12,fontFamily:"monospace" }}>${funds.toLocaleString()}</span>
+  const [shop,setShop]=useState(false);
+  const last=Math.min(rocketId+1,ROCKETS.length-1);
+  const [model,setModel]=useState(()=>rocketUses[rocketId]?rocketId:last);
+  const [selected,setSelected]=useState(0);
+  const [notice,setNotice]=useState("");
+  const rocket=ROCKETS[model], item=ITEMS[selected];
+  const owned=model<=rocketId;
+  const wear=owned?wearLevel(rocketUses[model]||0):0;
+  const count=Object.values(inventory).reduce((sum,n)=>sum+n,0);
+  const price=shop?ITEM_PRICES[item.id]:owned?(wear?repairCost(model,wear):0):rocket.cost;
+  const blocked=shop&&count>=MAX_INVENTORY?"道具欄已滿":!price?"機體完好":funds<price?"尚差 $"+(price-funds).toLocaleString():"";
+  function switchTo(change,value){
+    SFX.uiTap();
+    setNotice("");
+    change(value);
+  }
+  function confirm(){
+    if(blocked)return;
+    SFX.uiTap();
+    if(shop){
+      onBuyItem(item.id,price);
+      setNotice("已購入 "+item.name+" ×1");
+    }else if(owned){
+      onRepair(model,price);
+      setNotice("維修完成");
+    }else{
+      onUnlock(rocket);
+      setNotice("已研發並選用 "+rocket.name);
+    }
+  }
+  return <main className={'bay7'+(shop?' stock':'')}>
+    <style>{`
+      .bay7{position:absolute;inset:0;color:#fff8e8;text-align:center;font:15px system-ui;background:#071324 url(/assets/bay-v7.jpg) left center/200% 100% no-repeat;isolation:isolate}
+      .bay7.stock{background-position:right center}
+      .bay7:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#020b19eb,transparent 20%,transparent 50%,#020d1bc9 66%,#020d1be0)}
+      .bay7.stock:before{background:linear-gradient(#020d1be6,#03112270 30%,#03112294 63%,#020d1bf0 85%)}
+      .bay7 button{background:none;border:none;min-height:44px;min-width:44px;font:inherit;color:inherit;cursor:pointer;text-shadow:0 1px 6px #010912}
+      .bay7 button:active:not(:disabled){color:#74edf9}
+      .bay7 header,.bay7 nav,.bay7 .models{display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+      .bay7 header{height:64px}
+      .bay7 header button{font-size:21px;font-weight:700}
+      .bay7 header strong{color:#ffd899}
+      .bay7 .models{height:385px;font-size:38px}
+      .bay7 .models button:disabled{visibility:hidden}
+      .bay7 h2{font-size:21px;letter-spacing:2px;margin:8px 0}
+      .bay7 .supplies{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 22px 0}
+      .bay7 .supplies button{height:118px;font-size:14px;letter-spacing:1px}
+      .bay7 .supplies img{display:block;width:49px;height:49px;object-fit:contain;padding:8px;margin:0 auto 7px;border-radius:50%}
+      .bay7 [aria-pressed=true] img{outline:2px dashed #64effa;filter:drop-shadow(0 0 9px #46c8ff77)}
+      .bay7 .decision{position:absolute;top:492px;left:0;right:0}
+      .bay7 .decision button{font-size:20px;letter-spacing:3px;width:90%;margin-top:5px;background:radial-gradient(ellipse closest-side,#3d90be66,transparent)}
+      .bay7 .decision button:disabled{background:none;color:#b6ccda;font-size:16px}
+      .bay7 nav{position:absolute;bottom:12px;left:0;right:0;justify-content:space-evenly}
+      .bay7 nav button{padding:12px;letter-spacing:2px}
+      .bay7 nav button[aria-pressed=true]{color:#60edf9;border-bottom:2px solid}
+    `}</style>
+    <header>
+      <button onClick={()=>shop?switchTo(setShop,false):onBack()}>‹　{shop?"道具欄":"研發中心"}</button>
+      <strong>${funds.toLocaleString()}</strong>
+    </header>
+    {shop?<section>
+      <div>持有　{count} / {MAX_INVENTORY}</div>
+      <div className="supplies">
+        {ITEMS.map((it,i)=><button key={it.id} aria-pressed={selected===i} onClick={()=>switchTo(setSelected,i)}>
+          <img src={it.img} alt=""/>{it.name} ×{inventory[it.id]||0}
+        </button>)}
       </div>
-      <div style={{ flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch",padding:"16px 16px 40px",position:"relative",zIndex:2 }}>
-
-        {/* ── 火箭研發 ── */}
-        <div style={{ fontSize:9,color:C.inkDim,letterSpacing:2,fontFamily:"monospace",marginBottom:10 }}>火箭研發</div>
-        {ROCKETS.filter((r,i)=>i<=rocketId+1).map((r,i)=>{
-          const owned=i<=rocketId, canBuy=!owned&&i===rocketId+1&&funds>=r.cost, tooExp=!owned&&funds<r.cost;
-          const wear=owned?wearLevel(rocketUses[r.id]||0):0;
-          const rCost=owned&&wear>0?repairCost(r.id,wear):0;
-          const canRepair=owned&&wear>0&&funds>=rCost;
-          return (
-            <div key={r.id} style={{ background:owned?"rgba(255,255,255,0.06)":"rgba(255,255,255,0.03)",border:`1px solid ${owned?r.color+"44":C.border}`,borderRadius:14,padding:"14px 16px",marginBottom:10,display:"flex",alignItems:"center",gap:12,opacity:tooExp&&!owned?0.55:1 }}>
-              <div style={{ width:54,display:"flex",justifyContent:"center",opacity:owned?1:0.5,filter:owned?"none":"grayscale(0.6)" }}>
-                <RocketImg rocket={r} wear={wear} height={64} glow={owned?8:0}/>
-              </div>
-              <div style={{ flex:1 }}>
-                <div style={{ fontWeight:700,fontSize:13 }}>{r.name}</div>
-                <div style={{ fontSize:10,color:C.inkDim,marginTop:1 }}>T-Minus 系列</div>
-                {owned && wear>0 && <div style={{ fontSize:10,color:wear>=2?C.red:C.amber,marginTop:2,fontFamily:"monospace" }}>⚠ {WEAR_LABEL[wear]}</div>}
-                {!owned && <div style={{ fontSize:10,color:tooExp?C.red:C.amber,marginTop:3,fontFamily:"monospace" }}>${r.cost.toLocaleString()}</div>}
-              </div>
-              <div style={{ display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end" }}>
-                {canBuy&&<button onClick={()=>{ SFX.uiTap(); onUnlock(r); }} style={{ background:`linear-gradient(135deg,${C.amber},${C.amberGlow})`,border:"none",borderRadius:10,padding:"8px 14px",color:"#000",fontWeight:800,fontSize:11,cursor:"pointer",fontFamily:"monospace" }}>研發</button>}
-                {tooExp&&!owned&&<div style={{ fontSize:10,color:C.inkDim,fontFamily:"monospace" }}>差 ${(r.cost-funds).toLocaleString()}</div>}
-                {owned&&wear>0&&(
-                  canRepair
-                    ? <button onClick={()=>{ SFX.uiTap(); onRepair(r.id,rCost); }}
-                        style={{ background:"rgba(52,211,153,0.15)",border:"1px solid rgba(52,211,153,0.4)",borderRadius:10,padding:"6px 12px",color:C.green,fontWeight:700,fontSize:10,cursor:"pointer",fontFamily:"monospace",whiteSpace:"nowrap" }}>
-                        🔧 修復 ${rCost.toLocaleString()}
-                      </button>
-                    : <div style={{ fontSize:9,color:C.red,fontFamily:"monospace" }}>差 ${(rCost-funds).toLocaleString()}</div>
-                )}
-                {owned&&wear===0&&<div style={{ fontSize:10,color:C.green,fontFamily:"monospace" }}>✓ 完好</div>}
-              </div>
-            </div>
-          );
-        })}
-        {rocketId+1<ROCKETS.length-1&&(
-          <div style={{ background:"rgba(255,255,255,0.02)",border:`1px dashed ${C.border}`,borderRadius:14,padding:"14px",textAlign:"center",opacity:0.5,marginBottom:10 }}>
-            <img src="/assets/ui_padlock.png" alt="" style={{width:40,height:40,objectFit:"contain",marginBottom:4}}/>
-            <div style={{ fontSize:11,color:C.inkDim }}>研發出下一台火箭後解鎖更多型號</div>
-          </div>
-        )}
-
-        {/* ── 道具商店 ── */}
-        <div style={{ fontSize:9,color:C.inkDim,letterSpacing:2,fontFamily:"monospace",margin:"16px 0 10px" }}>道具商店</div>
-        {ITEMS.map(it=>{
-          const price=ITEM_PRICES[it.id]||1500;
-          const canAfford=funds>=price;
-          const owned=(inventory[it.id]||0)>0;
-          const totalItems=Object.values(inventory).reduce((a,b)=>a+b,0);
-          const full=totalItems>=MAX_INVENTORY;
-          return (
-            <div key={it.id} style={{ background:"rgba(255,255,255,0.04)",border:`1px solid ${C.border}`,borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:12,opacity:!canAfford&&!owned?0.55:1 }}>
-              <img src={it.img} alt={it.name} style={{ width:40,height:40,objectFit:"contain",filter:"drop-shadow(0 0 4px rgba(0,0,0,0.5))" }}/>
-              <div style={{ flex:1 }}>
-                <div style={{ fontSize:13,fontWeight:700 }}>{it.name}</div>
-                <div style={{ fontSize:10,color:C.inkDim,marginTop:2 }}>{it.desc}</div>
-                {owned&&<div style={{ fontSize:9,color:C.amber,marginTop:2,fontFamily:"monospace" }}>持有 {inventory[it.id]} 個</div>}
-              </div>
-              <div style={{ textAlign:"right" }}>
-                {full&&!owned
-                  ? <div style={{ fontSize:9,color:C.inkDim,fontFamily:"monospace" }}>道具欄已滿</div>
-                  : canAfford
-                    ? <button onClick={()=>{ SFX.uiTap(); onBuyItem(it.id,price); }}
-                        style={{ background:"rgba(245,166,35,0.15)",border:"1px solid rgba(245,166,35,0.4)",borderRadius:10,padding:"6px 12px",color:C.amber,fontWeight:700,fontSize:10,cursor:"pointer",fontFamily:"monospace",whiteSpace:"nowrap" }}>
-                        購買 ${price.toLocaleString()}
-                      </button>
-                    : <div style={{ fontSize:9,color:C.red,fontFamily:"monospace" }}>差 ${(price-funds).toLocaleString()}</div>
-                }
-              </div>
-            </div>
-          );
-        })}
+    </section>:<section>
+      <div className="models">
+        <button aria-label="上一型" disabled={model===0} onClick={()=>switchTo(setModel,model-1)}>‹</button>
+        <RocketImg rocket={rocket} wear={wear} height={334} glow={6}/>
+        <button aria-label="下一型" disabled={model===last} onClick={()=>switchTo(setModel,model+1)}>›</button>
       </div>
+      <h2>{rocket.name}</h2>
+    </section>}
+    <div className="decision">
+      <div>{shop?item.name+" · "+item.desc:owned?WEAR_LABEL[wear]:"下一代火箭"}</div>
+      <div style={{color:"#ffd7a2",height:23,marginTop:5}}>{price>0?(shop?"單價":owned?"維修費用":"研發費用")+" $"+price.toLocaleString():"已擁有"}</div>
+      <button disabled={!!blocked} onClick={confirm}>{blocked||(shop?"購買道具 〉":owned?"維修火箭 〉":"研發火箭 〉")}</button>
+      <div role="status" style={{fontSize:13,color:"#8ef2dc"}}>{notice}</div>
     </div>
-  );
+    <nav aria-label="研發功能">
+      <button onClick={onBack}>基地</button>
+      <button aria-pressed={!shop} onClick={()=>switchTo(setShop,false)}>研發中心</button>
+      <button aria-pressed={shop} onClick={()=>switchTo(setShop,true)}>道具欄</button>
+    </nav>
+  </main>;
 }
 
 // ─── Save system (big-stage checkpoints only; localStorage) ─────────────────────
