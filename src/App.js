@@ -1982,45 +1982,41 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
       onClick={kickAudio} onTouchStart={kickAudio}>
 
       <StarsBg/>
-      <div style={{ position:"absolute",bottom:0,width:"100%",height:92,background:"linear-gradient(180deg,#0D3321,#061A0F)",borderTop:"2px solid rgba(52,180,80,0.45)",zIndex:6 }}><div style={{ textAlign:"center",paddingTop:10,fontSize:9,color:"rgba(80,180,100,0.45)",letterSpacing:2,fontFamily:"monospace" }}>T-MINUS LAUNCH COMPLEX</div></div>
-      <div style={{ position:"absolute",top:42,left:0,right:0,textAlign:"center",zIndex:2 }}>
-        <div style={{ fontSize:9,color:"rgba(245,166,35,0.55)",letterSpacing:5,fontFamily:"monospace",marginBottom:10 }}>LAUNCH SEQUENCE INITIATED</div>
-        <div style={{ fontSize:44,fontWeight:900,letterSpacing:6,color:C.ink,lineHeight:1 }}>T-MINUS</div>
-        <div style={{ fontSize:11,color:"rgba(245,166,35,0.7)",letterSpacing:4,marginTop:6,fontFamily:"monospace" }}>火箭倒數</div>
-      </div>
-      <div style={{ position:"absolute",bottom:92,left:20,right:20,zIndex:2 }}>
-        <div style={{ background:C.panel,border:`1px solid ${C.border}`,borderRadius:16,padding:"10px 14px",marginBottom:8 }}>
-          <div style={{ fontSize:9,color:"rgba(245,166,35,0.45)",letterSpacing:2,fontFamily:"monospace",marginBottom:10 }}>MISSION STATUS</div>
-          <div style={{ display:"flex",justifyContent:"space-between",marginBottom:14 }}>
-            <div><div style={{ fontSize:9,color:C.inkDim }}>FUNDS</div><div style={{ fontSize:22,fontWeight:800,color:C.amber }}>${funds.toLocaleString()}</div></div>
-            <div style={{ textAlign:"right" }}><div style={{ fontSize:9,color:C.inkDim }}>LAUNCHES</div><div style={{ fontSize:22,fontWeight:800,color:C.inkDim }}>{launches}</div></div>
-          </div>
-          <div style={{ display:"flex",alignItems:"center",gap:8,paddingTop:12,borderTop:`1px solid ${C.border}` }}>
-            {/* ◀ switch to previous owned rocket */}
-            <button onClick={()=>canPrev&&onSelectRocket&&onSelectRocket(rocketId-1)} disabled={!canPrev}
-              style={{ width:30,height:30,flexShrink:0,borderRadius:8,border:`1px solid ${canPrev?C.border:"transparent"}`,background:canPrev?"rgba(255,255,255,0.06)":"transparent",color:canPrev?C.ink:"rgba(255,255,255,0.12)",fontSize:14,cursor:canPrev?"pointer":"default",fontFamily:"monospace" }}>◀</button>
-            <div style={{ width:44,display:"flex",justifyContent:"center" }}><RocketImg rocket={rocket} wear={wear} height={52} glow={7}/></div>
-            <div style={{ flex:1 }}>
-              <div style={{ fontSize:12,fontWeight:700,marginBottom:4,display:"flex",alignItems:"center",gap:6 }}>{rocket.name}
-                <span style={{ fontSize:8,padding:"1px 6px",borderRadius:4,background:wear===0?"rgba(52,211,153,0.15)":wear===1?"rgba(245,166,35,0.15)":"rgba(239,68,68,0.18)",color:wear===0?C.green:wear===1?C.amber:C.red,fontFamily:"monospace" }}>{WEAR_LABEL[wear]}</span>
-                {maxRocket>0 && <span style={{ fontSize:8,color:C.inkDim,fontFamily:"monospace",marginLeft:"auto" }}>{rocketId+1}/{maxRocket+1}</span>}
-              </div>
-              {/* Hull condition bar */}
-              <div style={{ height:3,background:"rgba(255,255,255,0.07)",borderRadius:2,marginBottom:4 }}><div style={{ width:`${100-wear*30}%`,height:"100%",background:wear>=2?C.red:wear===1?C.amber:C.green,borderRadius:2 }}/></div>
-              {next?(<><div style={{ height:3,background:"rgba(255,255,255,0.07)",borderRadius:2,marginBottom:3 }}><div style={{ width:`${pct}%`,height:"100%",background:`linear-gradient(90deg,${C.amber},${C.amberGlow})`,borderRadius:2 }}/></div><div style={{ fontSize:9,color:C.inkDim,fontFamily:"monospace" }}>下一代 {next.name} · ${next.cost.toLocaleString()}</div></>):<div style={{ fontSize:10,color:C.green }}>已達最高型號</div>}
-            </div>
-            {/* ▶ switch to next owned rocket */}
-            <button onClick={()=>canNext&&onSelectRocket&&onSelectRocket(rocketId+1)} disabled={!canNext}
-              style={{ width:30,height:30,flexShrink:0,borderRadius:8,border:`1px solid ${canNext?C.border:"transparent"}`,background:canNext?"rgba(255,255,255,0.06)":"transparent",color:canNext?C.ink:"rgba(255,255,255,0.12)",fontSize:14,cursor:canNext?"pointer":"default",fontFamily:"monospace" }}>▶</button>
-          </div>
-          {wear>=2 && <div style={{ fontSize:9,color:C.red,marginTop:8,textAlign:"center",fontFamily:"monospace" }}>⚠ 船體嚴重磨損，建議研發新型火箭</div>}
+      <style>{`
+        .launch7 {position:absolute;inset:0;text-align:center;background:radial-gradient(ellipse at 77% 49%,#ffbd8366,transparent 24%),linear-gradient(transparent 35%,#0b294777 55%,#061325 72%,#040b16)}
+        .launch7 button {font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
+        .launch7 button:disabled {opacity:.18;cursor:default}
+        .launch7 button:active:not(:disabled) {color:#63e6ff}
+        .launch7 nav {position:absolute;bottom:14px;display:flex;width:100%;justify-content:space-around}
+        .launch7 nav button {font-size:14px;letter-spacing:2px}
+        .launch7 nav img {display:block;margin:0 auto 6px;width:24px;height:24px;object-fit:contain}
+        .launch7 .horizon {position:absolute;top:305px;left:-200px;width:800px;height:450px;border-radius:50%;transform:rotate(-12deg);background:linear-gradient(#418cd4,#0b3159 12%,#071528 34%,#040b16 72%);box-shadow:0 -2px 4px #d6faff,0 -8px 30px #308eef}
+        .launch7 .launch {width:100%;font-size:21px;letter-spacing:4px;font-weight:650;background:radial-gradient(ellipse closest-side,#439ada55,transparent)}
+      `}</style>
+      <section className="launch7" aria-label="發射基地">
+        <div className="horizon"/>
+        <div style={{position:"absolute",inset:"16px 20px auto",display:"flex",justifyContent:"space-between",fontSize:13}}>
+          <span>發射 {launches} 次</span><strong style={{color:"#ffcf80"}}>${funds.toLocaleString()}</strong>
         </div>
-        <button onClick={()=>{ SFX.uiTap(); onLaunch(); }} style={{ width:"100%",padding:"15px 0",marginBottom:8,background:`linear-gradient(135deg,${C.amber},${C.amberGlow})`,border:"none",borderRadius:14,color:"#000",fontSize:13,fontWeight:800,letterSpacing:2,fontFamily:"monospace",cursor:"pointer",boxShadow:`0 0 22px rgba(245,166,35,0.38)` }}>◉ SELECT TARGET</button>
-        <div style={{ display:"flex",gap:8,marginBottom:8 }}>
-          <button onClick={()=>{ SFX.uiTap(); onSurvival&&onSurvival(); }} style={{ flex:1,padding:"12px 0",background:"rgba(52,211,153,0.12)",border:"1px solid rgba(52,211,153,0.35)",borderRadius:12,color:"#34D399",fontSize:11,fontWeight:700,fontFamily:"monospace",letterSpacing:1,cursor:"pointer" }}><img src="/assets/ui_rocket_launch.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 生存挑戰</button>
-          <button onClick={()=>{ SFX.uiTap(); onLeaderboard&&onLeaderboard(); }} style={{ flex:1,padding:"12px 0",background:"rgba(245,166,35,0.08)",border:"1px solid rgba(245,166,35,0.25)",borderRadius:12,color:C.amber,fontSize:11,fontWeight:700,fontFamily:"monospace",letterSpacing:1,cursor:"pointer" }}><img src="/assets/ui_trophy.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> 排行榜</button>
+        <div style={{position:"relative",marginTop:51,fontSize:49,fontStyle:"italic",fontWeight:950,letterSpacing:3}}>T-MINUS</div>
+        <div style={{letterSpacing:9,fontSize:13}}>火箭倒數</div>
+        <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
+          <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
+          <RocketImg rocket={rocket} wear={wear} height={240} glow={9}/>
+          <button aria-label="下一艘火箭" disabled={!canNext} onClick={()=>onSelectRocket?.(rocketId+1)}>›</button>
         </div>
-        <button onClick={()=>{ SFX.uiTap(); onRnD(); }} style={{ width:"100%",background:"rgba(255,255,255,0.04)",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 0",color:C.inkDim,fontSize:11,fontFamily:"monospace",letterSpacing:1,cursor:"pointer" }}><img src="/assets/ui_wrench_gear.png" alt="" style={{width:16,height:16,objectFit:"contain",verticalAlign:"middle",marginRight:4}}/> R&D CENTER</button>
+        <div style={{position:"relative"}}>
+          <strong style={{fontSize:19,letterSpacing:2}}>{rocket.name}</strong>
+          <div style={{fontSize:13,margin:"6px 0",color:wear>=2?"#ffba81":"#bcdaef"}}>{WEAR_LABEL[wear]} · {next ? next.name+" 研發 "+Math.floor(pct)+"%" : "已達最高型號"}</div>
+          <button className="launch" onClick={()=>{SFX.uiTap();onLaunch();}}>準備發射  〉</button>
+        </div>
+        <nav aria-label="基地功能">
+          {[[onSurvival,"生存挑戰","rocket_launch"],[onRnD,"研發中心","wrench_gear"],[onLeaderboard,"排行榜","trophy"]].map(([action,label,icon])=>(
+            <button key={label} onClick={()=>{SFX.uiTap();action?.();}}><img src={"/assets/ui_"+icon+".png"} alt=""/>{label}</button>
+          ))}
+        </nav>
+      </section>
+      <div style={{position:"absolute",left:20,right:20,top:506,maxHeight:106,overflowY:"auto"}}>
         {/* 道具欄 + 看廣告 */}
         <div style={{ marginTop:8,background:"rgba(255,255,255,0.03)",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 14px" }}>
           <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8 }}>
