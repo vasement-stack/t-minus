@@ -119,17 +119,18 @@ export async function getSurvivalLeaderboard(limit=10) {
 // ─── 大關任務分榜 ─────────────────────────────────────────────────────────────
 export async function uploadMissionScore({ name, planetId, score, pct, rocketId }) {
   try {
-    await fetch(`${BASE_URL}/mission_scores?key=${API_KEY}`, {
+    const response=await fetch(`${BASE_URL}/mission_scores?key=${API_KEY}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(toFirestore({ name, planetId, score, pct, rocketId, createdAt: Date.now() })),
     });
+    if(!response.ok)return false;
     // 清除該星球的快取
     await setCache(`mission_${planetId}`, null);
-    return null;
+    return true;
   } catch (e) {
     console.error("uploadMissionScore:", e);
-    return null;
+    return false;
   }
 }
 

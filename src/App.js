@@ -422,7 +422,91 @@ function SurvivalResult({ score,elapsed,wave,rocket,onBack,onRestart,onShowLeade
   );
 }
 
+function Meteor({d}){
+  return <div style={{position:"absolute",left:d.x-d.size/2,top:d.y-d.size/2,width:d.size,height:d.size,zIndex:6,pointerEvents:"none"}}>
+    <div style={{position:"absolute",bottom:"50%",left:"19%",width:"62%",height:"155%",background:"linear-gradient(transparent,#ffa45275)",filter:"blur(4px)"}}/>
+    <div style={{position:"absolute",inset:"-6%",transform:"rotate("+d.rot+"deg)",filter:"drop-shadow(0 3px 3px #100913c9)",background:"url(/assets/rocks7.webp) "+(d.id%2)*100+"% "+(Math.floor(d.id/2)%2)*100+"% /200% 200%"}}/>
+  </div>;
+}
+
+function Sling({planet,rocket,wear,stageIndex,totalStages,stageName,onBack,onComplete,onFail,activeItem,pausedRef,deficit}){
+  const [angle,setAngle]=useState(160);
+  const [outcome,setOutcome]=useState("");
+  const flight=useRef({angle:160,held:false,done:false});
+  const half=activeItem==="widen"?25:18;
+  const rate=(activeItem==="radar"?39:78)*(1+.12*deficit);
+  function finish(win){
+    const f=flight.current;
+    if(f.done)return;
+    f.done=true;
+    setOutcome(win?"成功加速":"錯過軌道窗口");
+    if(win)SFX.ignition();else SFX.cloudHit();
+    f.timer=setTimeout(()=>win?onComplete({score:300}):onFail("錯過軌道窗口"),720);
+  }
+  useEffect(()=>{
+    const f=flight.current,clk=makeFrameClock();
+    Music.play("space");
+    function tick(){
+      const dt=clk()/60;
+      if(f.held&&!pausedRef.current&&!f.done){
+        f.angle-=rate*dt;setAngle(f.angle);
+        if(f.angle < -half)finish(false);
+      }
+      if(!f.done)f.frame=requestAnimationFrame(tick);
+    }
+    tick();
+    return ()=>{cancelAnimationFrame(f.frame);clearTimeout(f.timer);};
+  },[]);
+  function start(e){
+    if(flight.current.done||flight.current.held||pausedRef.current)return;
+    if(e.pointerId!==undefined)e.currentTarget.setPointerCapture(e.pointerId);
+    flight.current.held=true;
+  }
+  function release(){
+    const f=flight.current;
+    if(f.held&&!f.done)finish(Math.abs(f.angle)<=half);
+  }
+  const a=angle*Math.PI/180,arc=half*Math.PI/180;
+  return <div style={{position:"absolute",inset:0,background:"url(/assets/space7.webp) left center/200% 100%",color:"white",textAlign:"center"}}>
+    <StageHUD {...{planet,stageIndex,totalStages,stageName,onBack}} score={0}/>
+    <svg width="390" height="610" style={{pointerEvents:"none"}}>
+      <ellipse cx="195" cy="315" rx="161" ry="190" stroke="#82eaff" fill="none" strokeDasharray="3 5"/>
+      <path d={`M${195+161*Math.cos(arc)},${315+190*Math.sin(arc)} A161 190 0 0 0 ${195+161*Math.cos(arc)},${315-190*Math.sin(arc)}`} stroke="#55ffc1" strokeWidth="9" fill="none"/>
+      <path d="M356 315 Q370 145 168 92" fill="none" stroke="#92ffdc" strokeDasharray="4 6"/>
+    </svg>
+    <div style={{position:"absolute",left:195+161*Math.cos(a),top:315+190*Math.sin(a),transform:"translate(-50%,-50%) rotate("+angle+"deg)",pointerEvents:"none"}}>
+      <RocketImg rocket={rocket} wear={wear} height={77} glow={6}/>
+    </div>
+    <button style={{position:"absolute",inset:"65px 0 0",width:"100%",touchAction:"none",background:"transparent",border:0,color:"#fffaed",font:"600 17px system-ui",display:"flex",alignItems:"flex-end",justifyContent:"center",paddingBottom:60,userSelect:"none"}}
+      onPointerDown={start} onPointerUp={release} onPointerCancel={release}
+      onKeyDown={e=>{if(e.key===" "||e.key==="Enter")start(e)}} onKeyUp={e=>{if(e.key===" "||e.key==="Enter")release()}}>
+      {outcome||"按住入軌，抵達綠色弧線時放開"}
+    </button>
+  </div>;
+}
+
+function PowerPick({wave,choose}){
+  const [pick,setPick]=useState(0);
+  const options=[["能量護盾","抵擋一次撞擊","shield"],["時間扭曲","隕石減速 15%","slowland"],["資源磁鐵","擴大能源吸附範圍","radar"]];
+  return <div style={{position:"absolute",inset:0,zIndex:48,color:"white",textAlign:"center",background:"linear-gradient(#030e1c66,#021121eb 32%,#061323dd),url(/assets/space7.webp) right center/200% 100%"}}>
+    <h2 style={{marginTop:95}}>第 {wave-1} 波完成</h2>
+    <p>選擇一項強化 · 持續至下一波結束</p>
+    {options.map(([title,description,icon],i)=><button key={title} aria-pressed={pick===i} onClick={()=>setPick(i)} style={{display:"flex",alignItems:"center",margin:"10px auto",gap:26,width:278,height:103,background:"none",color:"white",border:0,textAlign:"left",fontSize:18,cursor:"pointer"}}>
+      <img alt="" src={"/assets/gear7-"+icon+".webp"} style={{width:64,padding:6,borderRadius:"50%",outline:pick===i?"2px dashed #5deaf8":"none"}}/>
+      <span>{title}<small style={{display:"block",marginTop:6,color:"#b1d4eb",fontSize:14}}>{description}</small></span>
+    </button>)}
+    <button onClick={()=>choose(pick)} style={{fontSize:20,color:"white",border:0,width:"90%",height:65,cursor:"pointer",background:"radial-gradient(ellipse closest-side,#3f86b277,transparent)"}}>確認強化 〉</button>
+  </div>;
+}
+
+
 function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
+  const power=useRef({paused:false,pick:-1,energy:0,shield:false});
+  const [choosing,setChoosing]=useState(false);
+  const choose=pick=>{
+    power.current={paused:false,pick,energy:power.current.energy,shield:pick===0||!!power.current.earned};
+    setChoosing(false);SFX.uiTap();
+  };
   const [rocketX,setRocketX]=useState(GW/2);
   const [elapsed,setElapsed]=useState(0);
   const [wave,setWave]=useState(1);
@@ -445,9 +529,10 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     const getFallSpeed=()=>2.5+getWave()*0.45;
     const spawn=()=>{
       if(doneRef.current)return;
+      if(power.current.paused){spawnRef.current=setTimeout(spawn,150);return;}
       const size=24+Math.random()*32;
       const skin=SURVIVAL_DEBRIS_SKINS[Math.floor(Math.random()*SURVIVAL_DEBRIS_SKINS.length)];
-      debrisRef.current.push({ id:nextId.current++,skin,x:30+Math.random()*(GW-60),y:-size,size,vx:(Math.random()-0.5)*1.8,vy:getFallSpeed()*(0.8+Math.random()*0.5),rot:Math.random()*360,vr:(Math.random()-0.5)*7 });
+      debrisRef.current.push({ energy:nextId.current%5===3,id:nextId.current++,skin,x:30+Math.random()*(GW-60),y:-size,size,vx:(Math.random()-0.5)*1.8,vy:getFallSpeed()*(0.8+Math.random()*0.5),rot:Math.random()*360,vr:(Math.random()-0.5)*7 });
       spawnRef.current=setTimeout(spawn,getInterval()*(0.6+Math.random()*0.8));
     };
     spawn();
@@ -455,24 +540,35 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     const tick=()=>{
       if(doneRef.current)return;
       const k=clk();
+      if(power.current.paused){frameRef.current=requestAnimationFrame(tick);return;}
       rocketXRef.current+=(targetXRef.current-rocketXRef.current)*easeK(0.22,k);
       rocketXRef.current=Math.max(24,Math.min(GW-24,rocketXRef.current));
       setRocketX(rocketXRef.current);
       const rx=rocketXRef.current,ry=ROCKET_SCREEN_Y;
       let hit=false;
       debrisRef.current=debrisRef.current.filter(d=>{
-        d.x+=d.vx*k; d.y+=d.vy*k; d.rot+=d.vr*k;
+        d.x+=d.vx*k; d.y+=d.vy*k*(power.current.pick===1?.85:1); d.rot+=d.vr*k;
         const dx=d.x-rx,dy=d.y-ry,dist=Math.sqrt(dx*dx+dy*dy);
+        if(d.energy){
+          if(power.current.pick===2&&dist<145)d.x+=(rx-d.x)*easeK(.14,k);
+          if(dist<(power.current.pick===2?83:34)){
+            const p=power.current;
+            if(++p.energy>=3){p.earned=true;p.shield=true;p.energy=0;}
+            SFX.uiTap();return false;
+          }
+          return d.y<GH+60;
+        }
         if(dist<d.size*0.5+22&&!d.hit){ d.hit=true; hit=true; return false; }
         return d.y<GH+60;
       });
       setDebris([...debrisRef.current]);
+      if(hit&&power.current.shield){power.current.earned=false;power.current.shield=false;hit=false;SFX.cloudHit();}
       if(hit){
         doneRef.current=true;
         cancelAnimationFrame(frameRef.current); clearInterval(timerRef.current); clearTimeout(spawnRef.current);
         SFX.missionFail(); setHitFlash(true);
-        const fe=elapsedRef.current,fw=waveRef.current;
-        setFinalElapsed(fe); setFinalWave(fw); setScore(Math.round(fe*10+fw*50));
+        const fe=elapsedRef.current,fw=Math.floor(fe/30)+1;
+        setFinalElapsed(fe); setFinalWave(fw); setScore(Math.round(fe*10+Math.min(10,fw)*50));
         setTimeout(()=>setDead(true),600);
         return;
       }
@@ -480,9 +576,10 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
     };
     frameRef.current=requestAnimationFrame(tick);
     timerRef.current=setInterval(()=>{
+      if(power.current.paused||doneRef.current)return;
       elapsedRef.current+=1; setElapsed(elapsedRef.current);
-      const w=getWave();
-      if(w!==waveRef.current){ waveRef.current=w; setWave(w); SFX.stageComplete(); }
+      const w=Math.floor(elapsedRef.current/30)+1;
+      if(elapsedRef.current%30===0){power.current.paused=true;setChoosing(true); waveRef.current=w; setWave(w); SFX.stageComplete(); }
     },1000);
     return()=>{
       doneRef.current=true;
@@ -502,6 +599,7 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
   };
   const onTouchStart=(e)=>{ e.preventDefault(); setTargetFromClientX(e.touches[0].clientX); };
   const onTouchMove=(e)=>{ e.preventDefault(); if(e.touches[0]) setTargetFromClientX(e.touches[0].clientX); };
+  if(choosing)return <PowerPick wave={Math.floor(elapsed/30)+1} choose={choose}/>;
   const waveColor=wave<=3?"#34D399":wave<=6?"#F5A623":"#EF4444";
 
   return (
@@ -510,22 +608,19 @@ function SurvivalMode({ rocket,wear=3,onBack,onRestart,onShowLeaderboard }) {
       onMouseDown={e=>setTargetFromClientX(e.clientX)}
       onMouseMove={e=>{ if(e.buttons) setTargetFromClientX(e.clientX); }}
       style={{ position:"relative",width:GW,maxWidth:"100%",height:GH,overflow:"hidden",userSelect:"none",fontFamily:"system-ui",touchAction:"none",background:"linear-gradient(180deg,#06060F,#0a1020)",margin:"0 auto" }}>
-      <ScrollingStars speed={3.5+wave*0.3} density={1.5} tint="#c0d8ff"/>
+      <div style={{position:"absolute",inset:0,background:"url(/assets/space7.webp) right center/200% 100%"}}/>
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.35)",zIndex:30,pointerEvents:"none" }}/>}
-      {debris.map(d=>(
-        <div key={d.id} style={{ position:"absolute",left:d.x-d.size/2,top:d.y-d.size/2,width:d.size,height:d.size,transform:`rotate(${d.rot}deg)`,zIndex:6,pointerEvents:"none" }}>
-          <img src={d.skin} alt="" draggable={false} style={{ width:"100%",height:"100%",objectFit:"contain" }}/>
-        </div>
-      ))}
-      <SmokePlume x={rocketX} y={ROCKET_SCREEN_Y+44} intensity={0.8} spread={0.9}/>
+      {debris.map(d=>d.energy?<div key={d.id} style={{position:"absolute",left:d.x-9,top:d.y-9,width:18,height:18,borderRadius:"50%",boxShadow:"0 0 12px #fdaf31",background:"#ffb32d",color:"#372100",textAlign:"center"}}>ϟ</div>:<Meteor key={d.id} d={d}/>)}
+      <div style={{position:"absolute",bottom:32,width:"100%",textAlign:"center",color:"#ffe6ad"}}>能源 {power.current.energy} / 3 · 集滿獲得護盾</div>
+      {power.current.shield&&<div style={{position:"absolute",left:rocketX-76,top:ROCKET_SCREEN_Y-76,width:152,height:152,border:"1px solid #77ffef",borderRadius:"50%",boxShadow:"inset 0 0 28px #50f9ffaa",zIndex:7}}/>}
       <div style={{ position:"absolute",left:rocketX,top:ROCKET_SCREEN_Y-58,transform:"translateX(-50%)",zIndex:8 }}>
         <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
       </div>
       <div style={{ position:"absolute",top:0,left:0,right:0,padding:"10px 16px",background:"linear-gradient(180deg,rgba(0,0,0,0.7),transparent)",zIndex:20,display:"flex",alignItems:"center",gap:10 }}>
         <button onClick={onBack} style={{ background:"none",border:"none",color:"rgba(255,255,255,0.45)",fontSize:20,cursor:"pointer",padding:0 }}>←</button>
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:9,color:"rgba(255,255,255,0.3)",letterSpacing:2,fontFamily:"monospace" }}>生存挑戰</div>
-          <div style={{ fontSize:11,color:waveColor,fontWeight:700,fontFamily:"monospace" }}>WAVE {wave}{wave>=7?" 💀":wave>=4?" 🔥":""}</div>
+          <div style={{ fontSize:15,color:"#fff",letterSpacing:2,fontFamily:"monospace" }}>生存挑戰</div>
+          <div style={{ fontSize:11,color:waveColor,fontWeight:700,fontFamily:"monospace" }}>第 {Math.floor(elapsed/30)+1} 波{wave>=7?" 💀":wave>=4?" 🔥":""}</div>
         </div>
         <div style={{ textAlign:"right" }}>
           <div style={{ fontSize:28,fontWeight:900,color:"#34D399",fontFamily:"monospace",lineHeight:1 }}>{elapsed}s</div>
@@ -1182,16 +1277,17 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
     hpRef.current = initHp;
     setHp(initHp);
     Music.play("space");
-    const start=Date.now();
+    let seconds=DURATION,finish,flash;
     // Base difficulty by planet; TEST mode makes it sparse.
     const baseInterval = TEST.on ? 1600 : Math.max(280, 620-planet.id*48);
     const baseFall = TEST.on ? 1.8 : 3.2+planet.id*0.6;
     // Elapsed-time ramp: by the end of the stage, spawns are ~45% faster and
     // debris falls ~40% quicker — keeps long (2-min) stages escalating.
-    const rampNow=()=>{ const p=Math.min(1,(Date.now()-start)/(DURATION*1000)); return p; };
+    const rampNow=()=>{ const p=Math.min(1,1-seconds/DURATION); return p; };
 
     const spawn=()=>{
       if(doneRef.current)return;
+      if(pausedRef.current){spawnRef.current=setTimeout(spawn,150);return;}
       const p=rampNow();
       const size=26+Math.random()*30;
       const fallSpeed=baseFall*(1+p*0.4);
@@ -1225,14 +1321,14 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
         d.x+=d.vx*k; d.y+=d.vy*k; d.rot+=d.vr*k;
         // collision with rocket (rough circle)
         const dx=d.x-rx, dy=d.y-ry, dist=Math.sqrt(dx*dx+dy*dy);
-        if(dist < d.size*0.5+24 && !d.hit){
+        if(!doneRef.current && dist < d.size*0.5+24 && !d.hit){
           d.hit=true;
           hpRef.current-=1; setHp(hpRef.current);
-          SFX.cloudHit(); setHitFlash(true); setTimeout(()=>setHitFlash(false),180);
+          SFX.cloudHit(); setHitFlash(true); flash=setTimeout(()=>setHitFlash(false),180);
           if(hpRef.current<=0){
             doneRef.current=true;
             cancelAnimationFrame(frameRef.current); clearInterval(timerRef.current); clearTimeout(spawnRef.current);
-            Music.fadeOut(0.5); setTimeout(()=>onFail("debris"),300);
+            Music.fadeOut(0.5); finish=setTimeout(()=>onFail("debris"),300);
           }
           return false; // remove debris that hit
         }
@@ -1244,16 +1340,16 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
     frameRef.current=requestAnimationFrame(tick);
 
     timerRef.current=setInterval(()=>{
-      setTimeLeft(t=>{
-        if(t<=1){ clearInterval(timerRef.current); clearTimeout(spawnRef.current);
-          if(!doneRef.current){ doneRef.current=true; cancelAnimationFrame(frameRef.current); SFX.stageComplete(); onComplete({score:100+hpRef.current*80}); }
-          return 0;
-        }
-        SFX.countdownBeep(t<=4); return t-1;
-      });
+      if(doneRef.current||pausedRef?.current)return;
+      setTimeLeft(--seconds);
+      if(!seconds){
+        doneRef.current=true;
+        clearInterval(timerRef.current); clearTimeout(spawnRef.current);cancelAnimationFrame(frameRef.current);
+        SFX.stageComplete();onComplete({score:100+hpRef.current*80});
+      }else SFX.countdownBeep(seconds<=3);
     },1000);
 
-    return()=>{ cancelAnimationFrame(frameRef.current); clearInterval(timerRef.current); clearTimeout(spawnRef.current); };
+    return()=>{ clearTimeout(flash);clearTimeout(finish);cancelAnimationFrame(frameRef.current); clearInterval(timerRef.current); clearTimeout(spawnRef.current); };
   },[]);
 
   // Robust continuous drag: track finger/mouse via the container rect.
@@ -1279,28 +1375,28 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
       onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
       onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
       style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",margin:"0 auto",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",cursor:"grab",touchAction:"none",boxSizing:"border-box",background:`linear-gradient(180deg, ${theme.sky.join(", ")})` }}>
-      <ScrollingStars speed={3.2} density={1.4} tint={theme.star}/>
+      {planet.id===1?<div style={{position:"absolute",inset:0,background:"linear-gradient(#07101eaf,transparent 32%,#180e1533 64%,#090c19ce),url(/assets/storm7.webp) left center/200% 100%"}}/>:<ScrollingStars speed={3.2} density={1.4} tint={theme.star}/>}
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.28)",zIndex:30,pointerEvents:"none" }}/>}
 
       {/* Debris — real obstacle art per planet */}
-      {debris.map(d=>(
+      {debris.map(d=>planet.id===1?<Meteor key={d.id} d={d}/> :(
         <div key={d.id} style={{ position:"absolute",left:d.x-d.size/2,top:d.y-d.size/2,width:d.size,height:d.size,transform:`rotate(${d.rot}deg)`,zIndex:6,pointerEvents:"none" }}>
           <img src={debrisSkin.img} alt="" draggable={false} style={{ width:"100%",height:"100%",objectFit:"contain",filter:"drop-shadow(0 0 6px rgba(0,0,0,0.4))" }}/>
         </div>
       ))}
 
       {/* Engine smoke trail */}
-      <SmokePlume x={rocketX} y={ROCKET_SCREEN_Y+44} intensity={0.8} spread={0.9}/>
+
 
       {/* Rocket */}
       <div style={{ position:"absolute",left:rocketX,top:ROCKET_SCREEN_Y-58,transform:"translateX(-50%)",zIndex:8 }}>
-        <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
+        <RocketImg rocket={rocket} wear={wear} height={112} tilt={Math.max(-15,Math.min(15,(targetXRef.current-rocketX)*.16))} glow={6}/>
       </div>
 
       {/* Timer */}
       <div style={{ position:"absolute",top:60,left:"50%",transform:"translateX(-50%)",textAlign:"center",zIndex:15 }}>
         <div style={{ fontSize:28,fontWeight:900,color:timeColor,fontFamily:"monospace" }}>{timeLeft}</div>
-        <div style={{ fontSize:9,color:"rgba(255,255,255,0.25)",letterSpacing:1 }}>撐住</div>
+        <div style={{ fontSize:12,color:"#fff",letterSpacing:1 }}>撐住</div>
       </div>
 
       {/* HP shields = rocket tier */}
@@ -1312,7 +1408,7 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
 
       <div style={{ position:"absolute",bottom:36,left:0,right:0,textAlign:"center",zIndex:15 }}>
         <div style={{ fontSize:13,color:C.ink,fontFamily:"monospace",letterSpacing:1,marginBottom:4,fontWeight:700 }}>{DODGE_TXT.title}</div>
-        <div style={{ fontSize:10,color:"rgba(255,255,255,0.3)",fontFamily:"monospace" }}>{DODGE_TXT.hint}</div>
+        <div style={{ fontSize:14,color:"#fff",fontFamily:"monospace" }}>{DODGE_TXT.hint}</div>
       </div>
 
       <StageHUD stageIndex={stageIndex} totalStages={totalStages} planet={planet} score={100+hp*80} onBack={onBack} stageName={stageName}/>
@@ -1501,7 +1597,7 @@ const passRatioFor = (planet)=> planet?.id===0 ? 0.50 : PASS_RATIO;
 const missionFunds = (planet, ratio, passed)=> passed
   ? Math.round(planet.baseScore*0.45 + ratio*planet.baseScore*0.18)
   : Math.round(planet.baseScore*0.09);
-function MissionResult({ planet, rocket, stages, stageResults, onFinish, onBack }) {
+export function MissionResult({ progress=0,planet, rocket, stages, stageResults, onFinish, onBack }) {
   // Theoretical max = sum of each stage's ceiling.
   // 閃避關得分 = 100 + 剩餘 HP×80，HP 上限看火箭等級，所以滿分也照火箭算
   const stageMax = (st)=> st.type==="dodge" ? 100 + ((rocket?.id ?? 0) + 1)*80 : (STAGE_MAX_SCORE[st.type]||300);
@@ -1512,80 +1608,68 @@ function MissionResult({ planet, rocket, stages, stageResults, onFinish, onBack 
   const passRatio = passRatioFor(planet);
   const passed = ratio >= passRatio;
   // Funds tuned so each rocket tier takes several passes: moon~2 for T2, jupiter~4 for T4.
-  // Base reward by planet + a smaller performance bonus. fail = nothing.
+  // Base reward by planet + a smaller performance bonus. failed runs receive a consolation reward.
   const funds = missionFunds(planet, ratio, passed);
   const failed = !passed;
 
   const [missionName,setMissionName]=useState(getPlayerName());
-  const [missionUploaded,setMissionUploaded]=useState(false);
-  const doMissionUpload=()=>{
-    if(!missionName.trim()||missionUploaded)return;
-    savePlayerName(missionName.trim());
-    uploadMissionScore({ name:missionName.trim(), planetId:planet.id, score:gotScore, pct, rocketId:0 })
-      .then(()=>setMissionUploaded(true)).catch(()=>setMissionUploaded(true));
+  const [upload,setUpload]=useState("idle");
+  const left=useRef(false);
+  const grade=!passed?"未達標":ratio===1?"SSS":ratio>=.95?"S":ratio>=.85?"A":ratio>=.75?"B":"C";
+  const total=progress+(passed?pct:0);
+  const goal=UNLOCK_THRESHOLD[planet.id];
+  const leave=destination=>{
+    if(left.current)return;
+    left.current=true;
+    SFX.stopSuccess();
+    onFinish(funds,passed,pct,destination);
   };
-
+  async function submit(){
+    const name=missionName.trim();
+    if(!name||upload==="sending"||upload==="done")return;
+    setUpload("sending");
+    savePlayerName(name);
+    const ok=await uploadMissionScore({name,planetId:planet.id,score:gotScore,pct,rocketId:rocket.id});
+    setUpload(ok?"done":"error");
+  }
   useEffect(()=>{
-    if(failed) SFX.missionFail();
+    if(failed)SFX.missionFail();
     else SFX.missionSuccess();
-    return()=>Music.stop();
+    return ()=>Music.stop();
   },[]);
-
-  return (
-    <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",overflow:"hidden",background:"#010208",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,padding:24,boxSizing:"border-box",margin:"0 auto" }}>
-      <StarsBg density={1.5}/>
-      <div style={{ position:"relative",zIndex:2,width:"100%",display:"flex",flexDirection:"column",alignItems:"center" }}>
-        <img src={failed?"/assets/badge_fail.png":"/assets/badge_success.png"} alt="" draggable={false}
-          style={{ width:96,height:96,objectFit:"contain",marginBottom:8,filter:`drop-shadow(0 0 18px ${failed?"#E0533B":"#34D399"}aa)` }}/>
-        <div style={{ fontSize:42,filter:`drop-shadow(0 0 20px ${planet.color})`,marginBottom:8 }}>{planet.emoji}</div>
-        <div style={{ fontSize:20,fontWeight:800,marginBottom:4 }}>{failed?`任務失敗 — ${planet.name}`:`成功征服 ${planet.name}！`}</div>
-
-        {/* Overall score ring */}
-        <div style={{ fontSize:12,color:failed?C.red:C.green,fontFamily:"monospace",marginBottom:2 }}>
-          總評分 {pct}%　{failed?`(需 ${Math.round(passRatio*100)}% 才通關)`:"達標！"}
-        </div>
-        <div style={{ width:"100%",height:10,background:"rgba(255,255,255,0.07)",borderRadius:6,overflow:"hidden",margin:"6px 0 4px",position:"relative" }}>
-          <div style={{ height:"100%",width:`${pct}%`,background:failed?`linear-gradient(90deg,#E0533B,#B8392A)`:`linear-gradient(90deg,#34D399,#059669)`,borderRadius:6 }}/>
-          {/* 60% threshold marker */}
-          <div style={{ position:"absolute",left:`${passRatio*100}%`,top:-2,bottom:-2,width:2,background:"rgba(255,255,255,0.6)" }}/>
-        </div>
-
-        <div style={{ width:"100%",background:"rgba(255,255,255,0.04)",border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 16px",margin:"12px 0 12px" }}>
-          <div style={{ fontSize:9,color:C.inkDim,marginBottom:10,letterSpacing:2,fontFamily:"monospace" }}>STAGE BREAKDOWN</div>
-          {stageResults.map((r,i)=>(
-            <div key={i} style={{ display:"flex",justifyContent:"space-between",marginBottom:6,fontSize:12 }}>
-              <span style={{ color:C.inkDim }}>{stages[i]?.name||`第 ${i+1} 段`}</span>
-              <span style={{ color:r.failed?C.red:C.green,fontFamily:"monospace" }}>{r.failed?"✗ 失敗":r.score?`+${r.score}`:"✓"}</span>
-            </div>
-          ))}
-          <div style={{ borderTop:`1px solid ${C.border}`,paddingTop:10,marginTop:6,display:"flex",justifyContent:"space-between" }}>
-            <span style={{ fontSize:13,color:C.inkDim }}>資金入帳</span>
-            <span style={{ fontSize:16,fontWeight:800,color:failed?C.red:C.amber }}>💰 ${funds.toLocaleString()}</span>
-          </div>
-          {passed&&(
-            <div style={{ borderTop:`1px solid ${C.border}`,paddingTop:10,marginTop:6 }}>
-              {!missionUploaded?(
-                <div style={{ display:"flex",gap:8,alignItems:"center" }}>
-                  <input value={missionName} onChange={e=>setMissionName(e.target.value.slice(0,12))} placeholder="名字上傳榜單" maxLength={12}
-                    style={{ flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"6px 10px",color:"#E8EDF2",fontSize:12,outline:"none",fontFamily:"system-ui" }}/>
-                  <button onClick={doMissionUpload} disabled={!missionName.trim()}
-                    style={{ padding:"6px 12px",background:missionName.trim()?"linear-gradient(135deg,#F5A623,#FF8C00)":"rgba(255,255,255,0.1)",border:"none",borderRadius:8,color:missionName.trim()?"#000":"rgba(255,255,255,0.3)",fontSize:11,fontWeight:800,cursor:missionName.trim()?"pointer":"not-allowed" }}>
-                    <img src="/assets/ui_trophy.png" alt="" style={{width:14,height:14,objectFit:"contain",verticalAlign:"middle",marginRight:3}}/>立刻留名
-                  </button>
-                </div>
-              ):(
-                <div style={{ fontSize:11,color:C.green,fontFamily:"monospace",textAlign:"center" }}>✅ 已上傳排行榜</div>
-              )}
-            </div>
-          )}
-        </div>
-        <div style={{ display:"flex",gap:10,width:"100%" }}>
-          <button onClick={()=>{ SFX.stopSuccess(); onBack(); }} style={{ flex:1,background:"rgba(255,255,255,0.05)",border:`1px solid ${C.border}`,borderRadius:12,padding:13,color:C.ink,fontSize:14,cursor:"pointer" }}>返回</button>
-          <button onClick={()=>{ SFX.stopSuccess(); onFinish(funds, passed, pct); }} style={{ flex:1,background:`linear-gradient(135deg,${C.amber},${C.amberGlow})`,border:"none",borderRadius:12,padding:13,color:"#000",fontSize:14,fontWeight:800,cursor:"pointer" }}>{passed?`領取 $${funds.toLocaleString()}`:"返回基地"}</button>
-        </div>
-      </div>
+  return <main className="report7">
+    <style>{`
+      .report7{position:absolute;inset:0;isolation:isolate;text-align:center;font:15px system-ui;color:#fff9ea;background:#030b16;overflow:hidden}
+      .report7:after{content:"";position:absolute;inset:0;background:linear-gradient(#020a15aa,transparent 14%,#031021e8 28%,#031021d9 65%,transparent 80%,#030b17 92%);z-index:-1}
+      .report7 button{color:inherit;min-height:44px;font:inherit;cursor:pointer;border:0;background:none}
+      .report7 button:disabled{opacity:.6}
+      .report7 ol{padding:0;margin:8px 30px;max-height:174px;overflow-y:auto;scrollbar-width:thin}
+      .report7 li{display:flex;align-items:center;justify-content:space-between;height:29px;font-variant-numeric:tabular-nums}
+      .report7 footer{position:absolute;bottom:9px;width:100%}
+      .report7 footer button{display:block;margin:auto}
+      .report7 .retry{font-weight:650;font-size:20px;letter-spacing:3px;width:90%;background:radial-gradient(ellipse closest-side,#347bab88,transparent)}
+    `}</style>
+    <div style={{position:"absolute",inset:0,zIndex:-2}}>
+      {planet.id===1?<div style={{height:"100%",background:"url(/assets/storm7.webp) right center/200% 100%"}}/>:<><StarsBg/><PlanetSurface planetId={planet.id} reveal={.48}/></>}
     </div>
-  );
+    <h1 style={{fontSize:23,letterSpacing:3,margin:"20px 0 6px"}}>{planet.name}任務{passed?"完成":"結束"}</h1>
+    <div style={{fontSize:18,color:"#ffd580",letterSpacing:6}}>{!passed?"☆☆☆":ratio>=.85?"★★★":ratio>=.75?"★★☆":"★☆☆"}</div>
+    <div style={{fontSize:27,margin:"4px 0"}}><b style={{fontSize:passed?44:26,color:passed?"#ffda8b":"#ffc09a"}}>{grade}</b>　{pct}%</div>
+    <div style={{fontSize:13,color:"#c1e9ff"}}>{gotScore} / {maxScore} 分　·　通關門檻 {Math.round(passRatio*100)}%{stages.length>6?"　↕ 滑動明細":""}</div>
+    <ol aria-label="任務成績">{stageResults.map((r,i)=><li key={i}>
+      <span>{stages[i].name}</span><span style={{color:r.failed?"#ffab94":"#fff"}}>{r.failed?"失敗":r.score||0} / {stageMax(stages[i])}</span>
+    </li>)}</ol>
+    <b style={{color:"#ffdb86",fontSize:19}}>獎金 +${funds.toLocaleString()}</b>
+    <div style={{margin:"10px 30px 5px"}}>{planet.name}探索　{planet.isBoss?total+" 點":total>=goal?"已征服":total+" / "+goal}</div>
+    {!planet.isBoss&&<div style={{margin:"0 30px",height:3,background:"#859bb066"}}><div style={{height:3,width:Math.min(100,total/goal*100)+"%",background:"#59eafa"}}/></div>}
+    {passed&&<div style={{marginTop:7}}>
+      {upload==="done"?<span>已上傳排行榜</span>:<>
+        <input aria-label="排行榜名字" placeholder="排行榜名字" maxLength={12} value={missionName} onChange={e=>setMissionName(e.target.value)} style={{width:124,fontSize:16,color:"white",border:0,borderBottom:"1px solid #90cbea",background:"#041328aa",padding:6}}/>
+        <button disabled={!missionName.trim()||upload==="sending"} onClick={submit}>{upload==="sending"?"上傳中…":upload==="error"?"失敗，重試":"上傳排名 〉"}</button>
+      </>}
+    </div>}
+    <footer><button className="retry" onClick={()=>leave("mission")}>再次挑戰 〉</button><button onClick={()=>leave("planets")}>返回星圖</button></footer>
+  </main>;
 }
 
 // ═══ Pre-launch ════════════════════════════════════════════════════════════════
@@ -1742,7 +1826,7 @@ function SuccessBanner({ stageName, score, onDone }) {
 }
 
 
-function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, onBack }) {
+function Mission({ progress=0,planet, rocket, wear=0, inventory={}, onUseItem, onFinish, onBack }) {
   const stages=planet.stages;
   const [stageIdx,setStageIdx]=useState(0);
   const [stageResults,setStageResults]=useState([]);
@@ -1802,7 +1886,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
     setFailBanner({ stageName: stages[curIdx]?.name||"", reason: reasonStr, hasRetry, curIdx });
   };
 
-  if(showResult) return <MissionResult planet={planet} rocket={rocket} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
+  if(showResult) return <MissionResult progress={progress} planet={planet} rocket={rocket} stages={stages} stageResults={stageResults} onFinish={onFinish} onBack={onBack}/>;
 
   const stage=stages[stageIdx];
   const k=`${planet.id}-${stageIdx}-${retryKey}`; // retryKey 讓重試卡也能強制 remount
@@ -1813,6 +1897,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
   const underpowered = deficit > 0;
   // 當前關卡適用的道具（stage 已定義，可安全使用）
   const applicableItems = ITEMS.filter(it=>{
+    if(stage.name==="引力彈弓加速"&&it.id==="lightning")return false;
     if(!(inventory[it.id]>0)) return false;
     const types = ITEM_STAGE_TYPES[it.id];
     return !types || types.includes(stage?.type);
@@ -1835,6 +1920,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
 
   // Route by engine type
   const StageEl =
+    stage.name==="引力彈弓加速" ? <Sling key={k} {...p}/> :
     planet.id===1 && FIELD_TASKS[stage.name] ? <MarsField key={k} {...p} Hud={StageHUD} kind={FIELD_TASKS[stage.name]}/> :
     stage.type==="charge" ? <ChargeStage key={k} {...p}/> :
     stage.type==="tap"    ? <Stage2_Booster key={k} {...p}/> :
@@ -2287,7 +2373,7 @@ export default function App() {
         onLeaderboard={()=>{ setLeaderboardMode("survival"); setLeaderboardPlanet(null); setScreen("leaderboard"); }}
         playerName={playerName} funds={funds} rocketId={rocketId} maxRocket={maxRocket} onSelectRocket={(id)=>{ const nid=Math.max(0,Math.min(maxRocket,id)); setRocketId(nid); SFX.uiTap(); persist({ rocketId:nid }); }} launches={launches} rocketUses={rocketUses} inventory={inventory} adCount={adCount} onWatchAd={watchAd} onReset={()=>{ clearSave(); setFunds(0); setMaxRocket(0); setRocketId(0); setLaunches(0); setRocketUses({}); setPlanetProgress({}); setInventory({}); }}/>}
       {screen==="planets"&&<PlanetSelect onSelect={p=>{setPlanet(p);setScreen("mission");}} onBack={()=>setScreen("home")} funds={funds} rocketId={rocketId} isPlanetUnlocked={isPlanetUnlocked} planetNeedsBetterRocket={planetNeedsBetterRocket} maxPlanetCleared={maxPlanetCleared} planetProgress={planetProgress} onPlanetLeaderboard={p=>{ setLeaderboardMode("mission"); setLeaderboardPlanet(p); setScreen("leaderboard"); }}/>}
-      {screen==="mission"&&planet&&<Mission planet={planet} rocket={ROCKETS[rocketId]} wear={currentWear} inventory={inventory} onUseItem={useItem} onFinish={(e,passed,pct)=>{
+      {screen==="mission"&&planet&&<Mission key={launches} progress={planetProgress[planet.id]||0} planet={planet} rocket={ROCKETS[rocketId]} wear={currentWear} inventory={inventory} onUseItem={useItem} onFinish={(e,passed,pct,destination)=>{
         const nf=funds+e, nl=launches+1;
         // 只有失敗才戰損，過關不磨損火箭
         const nu=passed ? rocketUses : {...rocketUses,[rocketId]:(rocketUses[rocketId]||0)+1};
@@ -2295,7 +2381,7 @@ export default function App() {
         const np={...planetProgress}; if(passed){ np[planet.id]=(np[planet.id]||0)+(pct||0); }
         setFunds(nf); setLaunches(nl); setRocketUses(nu); setPlanetProgress(np);
         persist({ funds:nf, launches:nl, rocketUses:nu, planetProgress:np }); // checkpoint save
-        setScreen("home");
+        setScreen(destination);
       }} onBack={()=>setScreen("planets")}/>}
       {screen==="rnd"&&<RnD onBack={()=>setScreen("home")} funds={funds} rocketId={maxRocket} rocketUses={rocketUses} inventory={inventory}
         onUnlock={r=>{ if(funds>=r.cost){ const nf=funds-r.cost; setFunds(nf); setMaxRocket(r.id); setRocketId(r.id); persist({ funds:nf, maxRocket:r.id, rocketId:r.id }); } }}

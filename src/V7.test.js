@@ -1,5 +1,5 @@
 import {act,render,fireEvent,screen} from '@testing-library/react';
-import App from './App';
+import App,{MissionResult} from './App';
 jest.mock('./firebase',()=>({getMissionLeaderboard:async()=>[]}));
 jest.mock('./audio',()=>({SFX:new Proxy({},{get:()=>()=>{}}),Music:new Proxy({},{get:()=>()=>{}}),initAudio:()=>{}}));
 HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:()=>()=>({addColorStop(){}})});
@@ -72,4 +72,12 @@ test('Mars landing accepts one timing input',()=>{
   fireEvent.click(screen.getByText(/對準綠區/));
   expect(screen.getByText('粗糙著陸')).toBeTruthy();
   expect(screen.queryByText(/對準綠區/)).toBeNull();
+});
+test.each([[300,/再次挑戰/,945,true,100,'mission'],[0,/返回星圖/,135,false,0,'planets']])('settles score %i only once',(score,label,funds,passed,pct,destination)=>{
+ const finish=jest.fn();
+ render(<MissionResult planet={{id:1,name:'火星',baseScore:1500}} rocket={{id:1}} stages={[{name:'發射',type:'charge'}]} stageResults={[{score,failed:!passed}]} onFinish={finish}/>);
+ fireEvent.click(screen.getByText(label));
+ fireEvent.click(screen.getByText(/返回星圖/));
+ expect(finish).toHaveBeenCalledTimes(1);
+ expect(finish).toHaveBeenCalledWith(funds,passed,pct,destination);
 });
