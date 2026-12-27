@@ -19,3 +19,14 @@ code {
 /* Keep native scrolling while suppressing double-tap and pinch zoom. */
 :where(#root, #root *) { touch-action: pan-x pan-y; }
 #root input, #root textarea { font-size: max(16px, 1em); }
+
+.shield-aura {
+  position: absolute;
+  width: 188px;
+  height: 188px;
+  pointer-events: none;
+  z-index: 7;
+  background: radial-gradient(circle closest-side,
+    transparent 53%, #50e6db0a 65%, #5df9e432 77%,
+    #8dfdf47a 83%, #5ae6ff35 88%, transparent 100%);
+}

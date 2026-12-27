@@ -116,3 +116,16 @@ test('lunar construction requires a valid drop, then deploys and connects once',
     expect(finish).toHaveBeenCalledWith({score:420});
   }finally{jest.useRealTimers()}
 });
+
+test('retired ad data stays untouched and existing items and shield still work',()=>{
+  localStorage.setItem('tminus_ad','{"count":2}');
+  localStorage.setItem('tminus_save_v1',JSON.stringify({rocketId:2,maxRocket:2,inventory:{shield:3}}));
+  render(<App/>);
+  expect(screen.queryByText(/廣告/)).toBeNull();
+  fireEvent.click(screen.getByLabelText('上一艘火箭'));
+  fireEvent.click(screen.getByLabelText('下一艘火箭'));
+  expect(save().inventory).toEqual({shield:3});
+  expect(localStorage.getItem('tminus_ad')).toBe('{"count":2}');
+  fireEvent.click(screen.getByText(/準備發射/));
+  expect(document.querySelector('.shield-aura')).toBeTruthy();
+});

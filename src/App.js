@@ -212,30 +212,6 @@ const ITEM_STAGE_TYPES = {
   lightning: ["charge","dodge"],      // 避雷針：發射關和大氣層閃避關
   slowland:  ["land"],                // 著陸緩速：只在著陸關有效
 };
-const MAX_AD_PER_DAY = 3; // 每天可看廣告次數
-
-// 今天已看廣告次數（用 localStorage 跨 session 記錄）
-function getAdCount() {
-  try {
-    const raw = localStorage.getItem("tminus_ad");
-    if (!raw) return { count:0, date:"" };
-    return JSON.parse(raw);
-  } catch(e) { return { count:0, date:"" }; }
-}
-function saveAdCount(count) {
-  const date = new Date().toDateString();
-  try { localStorage.setItem("tminus_ad", JSON.stringify({ count, date })); } catch(e) {}
-}
-function todayAdCount() {
-  const { count, date } = getAdCount();
-  if (date !== new Date().toDateString()) return 0; // 新的一天重置
-  return count;
-}
-function addAdCount() {
-  const c = todayAdCount();
-  saveAdCount(c + 1);
-}
-
 // ─── 玩家暱稱 ────────────────────────────────────────────────────────────────
 const PLAYER_NAME_KEY = "tminus_player_name";
 function getPlayerName() { try { return localStorage.getItem(PLAYER_NAME_KEY)||""; } catch(e){ return ""; } }
@@ -633,7 +609,7 @@ function SurvivalMode({ rocket,wear=0,onBack,onRestart,onShowLeaderboard,onSettl
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.35)",zIndex:30,pointerEvents:"none" }}/>}
       {debris.map(d=>d.energy?<div key={d.id} style={{position:"absolute",left:d.x-9,top:d.y-9,width:18,height:18,borderRadius:"50%",boxShadow:"0 0 12px #fdaf31",background:"#ffb32d",color:"#372100",textAlign:"center"}}>ϟ</div>:<Meteor key={d.id} d={d}/>)}
       <div style={{position:"absolute",bottom:22,width:"100%",textAlign:"center",color:"#ffe6ad",fontSize:14,zIndex:12}}>{state.flash>elapsed?state.event:elapsed>=180&&elapsed%180<10?"重力風暴":elapsed>=90&&elapsed%90<10?"隕石風暴":elapsed<6?"左右滑動閃避 · 收集能源":rocket.name} · 能源 {state.energy}/3 · 護盾 {state.shield}{state.clone?" + 分身":""}</div>
-      {power.current.shield>0&&<div style={{position:"absolute",left:rocketX-76,top:ROCKET_SCREEN_Y-76,width:152,height:152,border:"1px solid #77ffef",borderRadius:"50%",boxShadow:"inset 0 0 28px #50f9ffaa",zIndex:7}}/>}
+      {power.current.shield>0&&<div aria-hidden="true" className="shield-aura" style={{left:rocketX-94,top:ROCKET_SCREEN_Y-88}}/>}
       <div style={{ position:"absolute",left:rocketX,top:ROCKET_SCREEN_Y-58,transform:"translateX(-50%)",zIndex:8 }}>
         <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
       </div>
@@ -1723,11 +1699,10 @@ function Mission({ onAward,progress=0,planet, rocket, wear=0, inventory={}, onUs
 }
 
 // ─── Shell screens ─────────────────────────────────────────────────────────────
-function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, funds, rocketId, maxRocket=0, onSelectRocket, launches, rocketUses={}, onReset, inventory={}, onWatchAd, adCount=0 }) {
+function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, funds, rocketId, maxRocket=0, onSelectRocket, launches, rocketUses={}, onReset, inventory={} }) {
   const rocket=ROCKETS[rocketId];
   const wear=wearLevel(rocketUses[rocketId]||0);
   const canPrev=rocketId>0, canNext=rocketId<maxRocket;
-  const [adCountLocal,setAdCountLocal]=useState(adCount);
   return (
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",fontFamily:"system-ui",color:C.ink }}
       onTouchStart={initAudio}>
@@ -1767,9 +1742,8 @@ function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, fun
           ))}
         </nav>
       </section>
-      <div style={{position:"absolute",left:22,right:22,top:557,display:"flex",alignItems:"center",justifyContent:"space-between",color:"#b4c8dd",fontSize:13}}>
+      <div style={{position:"absolute",left:22,right:22,top:557,display:"flex",alignItems:"center",justifyContent:"center",color:"#b4c8dd",fontSize:13}}>
         <button onClick={onRnD} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}}>已解鎖 {maxRocket+1} / 9 艘　›</button>
-        <button disabled={adCountLocal>=MAX_AD_PER_DAY} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}} onClick={()=>{SFX.uiTap();onWatchAd?.(()=>setAdCountLocal(todayAdCount()));}}>看廣告換探索道具 · {MAX_AD_PER_DAY-adCountLocal} 次</button>
       </div>
     </div>
   );
@@ -1984,41 +1958,6 @@ export default function App() {
   const [planetProgress,setPlanetProgress]=useState(saved?.planetProgress ?? {});
   // inventory: { itemId: count } e.g. { radar:1, retry:2 }
   const [inventory,setInventory]=useState(saved?.inventory ?? {});
-  const [adCount,setAdCount]=useState(todayAdCount());
-
-  // 看廣告換道具（假廣告，5秒後給道具）
-  const watchAd=(onDone)=>{
-    if(adCount>=MAX_AD_PER_DAY){ alert("今天廣告次數已用完，明天再來！"); return; }
-    const total = Object.values(inventory).reduce((a,b)=>a+b,0);
-    if(total>=MAX_INVENTORY){ alert("道具欄已滿（最多10個），先用掉再來！"); return; }
-    // 模擬廣告播放（正式上架後換成 AdMob）
-    const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui;color:white";
-    let sec = 5;
-    overlay.innerHTML = `<div style="font-size:14px;color:#7A8EA0;letter-spacing:2px;margin-bottom:12px;font-family:monospace">廣告播放中</div><div id="ad-sec" style="font-size:48px;font-weight:900">${sec}</div><div style="font-size:11px;color:#7A8EA0;margin-top:12px">看完廣告獲得隨機道具</div>`;
-    document.body.appendChild(overlay);
-    const timer = setInterval(()=>{
-      sec--;
-      const el = document.getElementById("ad-sec");
-      if(el) el.textContent = sec;
-      if(sec<=0){
-        clearInterval(timer);
-        document.body.removeChild(overlay);
-        // 給隨機道具
-        const available = ITEMS.filter(it=>(inventory[it.id]||0)<1); // 沒有才給
-        const pick = available.length>0
-          ? available[Math.floor(Math.random()*available.length)]
-          : ITEMS[Math.floor(Math.random()*ITEMS.length)];
-        const ni = {...inventory, [pick.id]:(inventory[pick.id]||0)+1};
-        setInventory(ni);
-        addAdCount();
-        setAdCount(todayAdCount());
-        persist({ inventory:ni });
-        onDone && onDone(pick);
-      }
-    },1000);
-  };
-
   // 使用道具
   const useItem=(itemId)=>{
     if(!inventory[itemId]) return;
@@ -2057,7 +1996,7 @@ export default function App() {
       {screen==="home"&&<Home stats={stats} onLaunch={()=>setScreen("survival")} onRnD={()=>setScreen("rnd")}
         onExplore={()=>setScreen("planets")}
         onLeaderboard={()=>{ setLeaderboardMode("survival"); setLeaderboardPlanet(null); setScreen("leaderboard"); }}
-        playerName={playerName} funds={funds} rocketId={rocketId} maxRocket={maxRocket} onSelectRocket={(id)=>{ const nid=Math.max(0,Math.min(maxRocket,id)); setRocketId(nid); SFX.uiTap(); persist({ rocketId:nid }); }} launches={launches} rocketUses={rocketUses} inventory={inventory} adCount={adCount} onWatchAd={watchAd} onReset={()=>{ clearSave(); setFunds(0); setMaxRocket(0); setRocketId(0); setLaunches(0); setRocketUses({}); setPlanetProgress({}); setInventory({}); }}/>}
+        playerName={playerName} funds={funds} rocketId={rocketId} maxRocket={maxRocket} onSelectRocket={(id)=>{ const nid=Math.max(0,Math.min(maxRocket,id)); setRocketId(nid); SFX.uiTap(); persist({ rocketId:nid }); }} launches={launches} rocketUses={rocketUses} inventory={inventory} onReset={()=>{ clearSave(); setFunds(0); setMaxRocket(0); setRocketId(0); setLaunches(0); setRocketUses({}); setPlanetProgress({}); setInventory({}); }}/>}
       {screen==="planets"&&<PlanetSelect onSelect={p=>{setPlanet(p);setScreen("mission");}} onBack={()=>setScreen("home")} funds={funds} rocketId={rocketId} isPlanetUnlocked={isPlanetUnlocked} maxPlanetCleared={maxPlanetCleared} planetProgress={planetProgress} onPlanetLeaderboard={p=>{ setLeaderboardMode("mission"); setLeaderboardPlanet(p); setScreen("leaderboard"); }}/>}
       {screen==="mission"&&planet&&<Mission key={missionKey} progress={planetProgress[planet.id]||0} planet={planet} rocket={ROCKETS[rocketId]} wear={currentWear} inventory={inventory} onUseItem={useItem} onAward={(e,passed,pct)=>{
         const nf=funds+e, nl=launches+1;
