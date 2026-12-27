@@ -1699,10 +1699,49 @@ function Mission({ onAward,progress=0,planet, rocket, wear=0, inventory={}, onUs
 }
 
 // ─── Shell screens ─────────────────────────────────────────────────────────────
+function Fleet({rocketId,maxRocket,onSelectRocket,onLaunch,onExplore,onClose}){
+  const [selected,select]=useState(rocketId);
+  const ready=selected<=maxRocket;
+  const ship=ROCKETS[selected];
+  const source=PLANETS[selected-1];
+  return <main className="fleet" style={{"--fleet-sky":"url(/assets/space7.webp)"}} onKeyDown={e=>{if(e.key==="Escape")onClose()}}>
+    <header>
+      <button autoFocus onClick={onClose}>‹ 基地</button>
+      <h1>選擇火箭</h1>
+      <span>{maxRocket+1} / {ROCKETS.length}</span>
+    </header>
+    <div className="fleet-grid">
+      {ROCKETS.map(r=>{
+        const owned=r.id<=maxRocket;
+        const condition=r.id?"通關"+PLANETS[r.id-1].name:"初始火箭";
+        return <button key={r.id} aria-pressed={selected===r.id}
+          aria-label={r.name+"，"+abilities[r.id]+"，"+condition+(owned?"，已解鎖":"，未解鎖")}
+          onClick={()=>{SFX.uiTap();select(r.id)}}>
+          <img src={"/assets/ship7-"+r.id+".webp"} alt="" draggable={false} style={{opacity:owned?1:.63}}/>
+          <strong>{r.name}</strong>
+          <small>{abilities[r.id].split(" · ")[0]}</small>
+          <span>{owned?"✓ ":""}{condition}</span>
+        </button>
+      })}
+    </div>
+    <footer>
+      <div aria-live="polite">
+        <strong>{ship.name}</strong>　{ready?"已解鎖":"通關"+source.name+"解鎖"}
+        <p>{abilities[selected]}</p>
+      </div>
+      {ready?<button onClick={()=>{onSelectRocket(selected);onLaunch()}}>立即出戰 〉</button>
+        :<button onClick={onExplore}>前往星球探索 〉</button>}
+    </footer>
+  </main>;
+}
+
 function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, funds, rocketId, maxRocket=0, onSelectRocket, launches, rocketUses={}, onReset, inventory={} }) {
   const rocket=ROCKETS[rocketId];
   const wear=wearLevel(rocketUses[rocketId]||0);
   const canPrev=rocketId>0, canNext=rocketId<maxRocket;
+  const [showFleet,setShowFleet]=useState(false);
+  const openFleet=()=>{SFX.uiTap();setShowFleet(true)};
+  if(showFleet)return <Fleet {...{rocketId,maxRocket,onSelectRocket,onLaunch,onExplore}} onClose={()=>setShowFleet(false)}/>;
   return (
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",fontFamily:"system-ui",color:C.ink }}
       onTouchStart={initAudio}>
@@ -1727,7 +1766,9 @@ function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, fun
         <div style={{letterSpacing:9,fontSize:13}}>生存挑戰</div>
         <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
           <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
-          <RocketImg rocket={rocket} wear={wear} thrust={null} site="base" height={266} glow={9}/>
+          <button aria-label="選擇火箭" onClick={openFleet} style={{display:"flex",justifyContent:"center",width:184,padding:0}}>
+            <RocketImg rocket={rocket} wear={wear} thrust={null} site="base" height={266} glow={9}/>
+          </button>
           <button aria-label="下一艘火箭" disabled={!canNext} onClick={()=>onSelectRocket?.(rocketId+1)}>›</button>
         </div>
         <div style={{position:"relative"}}>
@@ -1743,7 +1784,7 @@ function Home({ stats,onLaunch, onRnD, onExplore, onLeaderboard, playerName, fun
         </nav>
       </section>
       <div style={{position:"absolute",left:22,right:22,top:557,display:"flex",alignItems:"center",justifyContent:"center",color:"#b4c8dd",fontSize:13}}>
-        <button onClick={onRnD} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}}>已解鎖 {maxRocket+1} / 9 艘　›</button>
+        <button onClick={openFleet} style={{color:"inherit",background:"none",border:0,height:44,cursor:"pointer"}}>選擇火箭　已解鎖 {maxRocket+1} / 9 艘　›</button>
       </div>
     </div>
   );

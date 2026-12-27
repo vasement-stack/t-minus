@@ -129,3 +129,26 @@ test('retired ad data stays untouched and existing items and shield still work',
   fireEvent.click(screen.getByText(/準備發射/));
   expect(document.querySelector('.shield-aura')).toBeTruthy();
 });
+
+test('fleet previews locked abilities without changing the save or bypassing exploration',()=>{
+  render(<App/>);
+  fireEvent.click(screen.getByLabelText('選擇火箭'));
+  expect(document.querySelectorAll('.fleet-grid button')).toHaveLength(9);
+  fireEvent.click(screen.getByLabelText(/T-9 日冕.*通關太陽.*未解鎖/));
+  expect(screen.getByText(/每 18 秒清除全場隕石/)).toBeTruthy();
+  expect(screen.queryByText(/立即出戰/)).toBeNull();
+  expect(save()).toBeNull();
+  fireEvent.click(screen.getByText(/前往星球探索/));
+  expect(document.querySelector('.go').textContent).toContain('月球');
+});
+test('launching from the fleet equips the chosen ship and applies its ability immediately',()=>{
+  localStorage.setItem('tminus_save_v1',JSON.stringify({maxRocket:2,rocketId:0,funds:328}));
+  render(<App/>);
+  fireEvent.click(screen.getByLabelText('選擇火箭'));
+  fireEvent.click(screen.getByLabelText(/T-3 獵戶.*通關火星.*已解鎖/));
+  expect(save().rocketId).toBe(0);
+  fireEvent.click(screen.getByText(/立即出戰/));
+  expect(save()).toMatchObject({rocketId:2,funds:328});
+  expect(screen.getByAltText('T-3 獵戶')).toBeTruthy();
+  expect(screen.getByText(/護盾 1\/1/)).toBeTruthy();
+});
