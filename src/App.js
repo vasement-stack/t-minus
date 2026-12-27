@@ -32,40 +32,25 @@ const C = {
   panel:"rgba(6,9,20,0.88)",
 };
 
-// Rocket images live in public/rockets/. Each PNG already includes its own flame,
-// so we DON'T draw a separate flame for the in-game rocket sprite.
-// aspect = width/height of the source PNG (used to size correctly).
-// Each rocket has 4 AI damage-stage PNGs: rocket-t{N}-{0..3}.png
-//   0 = pristine, 1 = light, 2 = moderate, 3 = heavy battle damage.
-// aspect is shared across the 4 stages (normalized onto a common canvas so the
-// rocket doesn't change size as it takes damage).
 const ROCKETS = [
-  { id:0, name:"T-1 曙光", imgBase:"/rockets/rocket-t1", aspect:0.4448, color:"#E0533B", cost:0,     osc:0.018 },
-  { id:1, name:"T-2 蒼隼", imgBase:"/rockets/rocket-t2", aspect:0.3246, color:"#4FA3E0", cost:550,   osc:0.024 },
-  { id:2, name:"T-3 獵戶", imgBase:"/rockets/rocket-t3", aspect:0.3903, color:"#E08A3B", cost:1650,  osc:0.030 },
-  { id:3, name:"T-4 巨神", imgBase:"/rockets/rocket-t4", aspect:0.3235, color:"#9B6BD6", cost:9900,  osc:0.038 },
-  { id:4, name:"T-5 永恆", imgBase:"/rockets/rocket-t5", aspect:0.3504, color:"#2DD4BF", cost:35200, osc:0.048 },
+  { id:0, name:"T-1 曙光", aspect:0.444, color:"#E0533B", cost:0,     osc:0.018 },
+  { id:1, name:"T-2 蒼隼", aspect:0.429, color:"#4FA3E0", cost:550,   osc:0.024 },
+  { id:2, name:"T-3 獵戶", aspect:0.463, color:"#E08A3B", cost:1650,  osc:0.030 },
+  { id:3, name:"T-4 巨神", aspect:0.428, color:"#9B6BD6", cost:9900,  osc:0.038 },
+  { id:4, name:"T-5 永恆", aspect:0.443, color:"#2DD4BF", cost:35200, osc:0.048 },
 ];
-// Resolve the sprite path for a given wear stage (0-3).
-function rocketSrc(rocket, wear=0){ return `${rocket.imgBase}-${Math.max(0,Math.min(3,wear|0))}.png`; }
 
-// Renders a rocket PNG at a given display HEIGHT (px), preserving aspect ratio.
-// The PNG already contains the flame AND the battle damage (AI art per wear stage),
-// so we just pick the right sprite and add an optional glow. No CSS damage overlays.
-// wear: 0=pristine, 1=light, 2=moderate, 3=heavy.
-function RocketImg({ rocket, height=120, glow=0, tilt=0, wear=0, style={} }) {
-  const w = height * rocket.aspect;
-  const src = rocketSrc(rocket, wear);
-  const glowF = glow > 0 ? `drop-shadow(0 0 ${glow}px ${rocket.color}cc)` : "";
-  return (
-    <div style={{ position:"relative", width:w, height, transform: tilt?`rotate(${tilt}deg)`:undefined, transition:"transform 0.25s ease-out", pointerEvents:"none", userSelect:"none", ...style }}>
-      <img src={src} alt={rocket.name} draggable={false}
-        style={{ width:"100%", height:"100%", objectFit:"contain", filter:glowF||undefined, display:"block" }}/>
-    </div>
-  );
+function RocketImg({rocket,height=120,glow=0,tilt=0,wear=0,style={},thrust="cruise"}){
+  const src="/assets/ship7-"+rocket.id+".webp";
+  const boost=thrust==="boost";
+  return <div style={{position:"relative",height,width:height*rocket.aspect,pointerEvents:"none",transform:"rotate("+tilt+"deg)",...style}}>
+    {thrust&&<div style={{position:"absolute",left:"37%",top:"97%",width:"26%",height:boost?"75%":thrust==="brake"?"23%":"36%",background:boost?"linear-gradient(white,#ffd87d,#ff6417,transparent)":"linear-gradient(white,#55cfff,transparent)",clipPath:"polygon(0 0,100% 0,50% 100%)"}}/>}
+    <img src={src} alt={rocket.name} draggable={false} style={{width:"100%",height:"100%",filter:"brightness("+(1-wear*.12)+") drop-shadow(0 0 "+glow+"px "+rocket.color+"88)"}}/>
+    {wear>0&&<div style={{position:"absolute",inset:0,maskImage:"url("+src+")",maskSize:"100% 100%",WebkitMaskImage:"url("+src+")",WebkitMaskSize:"100% 100%",
+      background:["radial-gradient(ellipse at 68% 72%,#160e09ed,transparent 18%)","radial-gradient(ellipse at 33% 49%,#ff9039 1%,#210f06 3%,transparent 20%)","radial-gradient(ellipse at 58% 27%,#ffa549 1%,#311808 4%,transparent 23%)"].slice(0,wear).join(",")}}/>}
+  </div>;
 }
 
-// Wear advances ONE stage per flight: 0 uses=新, 1=輕損, 2=中損, 3+=重損.
 function wearLevel(uses){ return Math.max(0, Math.min(3, uses|0)); }
 const WEAR_LABEL=["全新","輕微戰損","中度戰損","嚴重戰損"];
 
@@ -201,12 +186,12 @@ const OBSTACLE_SKINS = {
 function debrisSkinFor(planet, stageName){ return OBSTACLE_SKINS[stageName] || themeOf(planet.id).debris; }
 
 const ITEMS = [
-  { id:"radar",       name:"天氣雷達", emoji:"📡", img:"/assets/item_radar.png",         color:C.blue,   desc:"雲層移速 -50%",   effect:"slowCloud"   },
-  { id:"shield",      name:"護盾",     emoji:"🛡️", img:"/assets/item_shield.png",        color:C.green,  desc:"閃避多一格 HP",   effect:"extraHp"     },
-  { id:"retry",       name:"重試卡",   emoji:"🔄", img:"/assets/item_refresh.png",       color:C.amber,  desc:"失敗自動觸發重試", effect:"retry"       },
-  { id:"widen",       name:"精準導引", emoji:"🎯", img:"/assets/item_crosshair.png",     color:C.purpleL,desc:"發射缺口 +40%",   effect:"widenGap"    },
-  { id:"lightning",   name:"避雷針",   emoji:"⚡", img:"/assets/item_lightning_rod.png", color:"#F472B6",desc:"免疫閃電一次",    effect:"noLightning" },
-  { id:"slowland",    name:"著陸緩速", emoji:"🛬", img:"/assets/item_slowland.png",     color:"#34D399",desc:"著陸指針速度 -60%", effect:"slowLand"    },
+  { id:"radar",       name:"天氣雷達", emoji:"📡", img:"/assets/gear7-radar.webp",         color:C.blue,   desc:"雲層移速 -50%",   effect:"slowCloud"   },
+  { id:"shield",      name:"護盾",     emoji:"🛡️", img:"/assets/gear7-shield.webp",        color:C.green,  desc:"閃避多一格 HP",   effect:"extraHp"     },
+  { id:"retry",       name:"重試卡",   emoji:"🔄", img:"/assets/gear7-retry.webp",       color:C.amber,  desc:"失敗自動觸發重試", effect:"retry"       },
+  { id:"widen",       name:"精準導引", emoji:"🎯", img:"/assets/gear7-widen.webp",     color:C.purpleL,desc:"發射缺口 +40%",   effect:"widenGap"    },
+  { id:"lightning",   name:"避雷針",   emoji:"⚡", img:"/assets/gear7-lightning.webp", color:"#F472B6",desc:"免疫閃電一次",    effect:"noLightning" },
+  { id:"slowland",    name:"著陸緩速", emoji:"🛬", img:"/assets/gear7-slowland.webp",     color:"#34D399",desc:"著陸指針速度 -60%", effect:"slowLand"    },
 ];
 const MAX_INVENTORY = 10;  // 最多持有道具數
 // 每個道具適用的關卡類型（undefined = 全關適用）
@@ -1346,7 +1331,17 @@ function PlanetSurface({ planetId, reveal=0 }) {
   );
 }
 
-// ═══ STAGE 4: Orbit landing — confirm ignition, then time the landing ════════
+function FlightArt({planet,landing=false}){
+  const moon=planet.id===0;
+  return <>
+    <style>{'.flightConsole{position:absolute;bottom:0;width:100%;box-sizing:border-box;padding:42px 24px 22px;text-align:center;color:white;background:linear-gradient(transparent,#020919ee);z-index:12}.flightConsole button{font:600 18px system-ui;letter-spacing:2px;border:none;width:100%;height:55px;color:#fff7e4;cursor:pointer;background:radial-gradient(ellipse closest-side,#499fc96b,transparent);touch-action:manipulation}'}</style>
+    {moon?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.jpg) "+(landing?"right":"left")+" center/200% 100% no-repeat"}}/>:<>
+      <StarsBg/>
+      <div style={{position:"absolute",inset:0,background:"linear-gradient(transparent,"+planet.color+"44)"}}/>
+      <PlanetSurface planetId={planet.id} reveal={0.66}/>
+    </>}
+  </>;
+}
 function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, stageName, stageIndex, totalStages, onBack, activeItem=null, pausedRef=null }) {
   // phases: "intro" (press to begin) → "landing" (marker sweeps, tap in green) → done
   const [phase,setPhase]=useState("intro");
@@ -1362,7 +1357,8 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
   const SWEEP_BASE = TEST.on ? (0.9+planet.id*0.22) : (1.6 + planet.id*0.42) * Math.pow(1.15,deficit);
   const SWEEP = activeItem==="slowland" ? SWEEP_BASE*0.4 : SWEEP_BASE; // slowland 道具降速 60%
 
-  useEffect(()=>{ Music.play("space"); },[]);
+  const finish=useRef(null);
+  useEffect(()=>{ Music.play("space"); return ()=>{cancelAnimationFrame(frameRef.current);clearTimeout(finish.current);}; },[]);
 
   const beginLanding=()=>{
     if(phase!=="intro")return;
@@ -1383,7 +1379,7 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
   };
 
   const attemptLand=()=>{
-    if(phase!=="landing"||doneRef.current)return;
+    if(phase!=="landing"||doneRef.current||pausedRef?.current)return;
     doneRef.current=true;
     cancelAnimationFrame(frameRef.current);
     const m=markerRef.current;
@@ -1406,10 +1402,10 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
       const t=Math.min(1,(Date.now()-start)/dur);
       descRef.current=t; setDescend(t);
       if(t>=1){
-        setTimeout(()=>{ Music.fadeOut(0.8); onComplete({ score, landing:res }); },400);
+        finish.current=setTimeout(()=>{ Music.fadeOut(0.8); onComplete({ score, landing:res }); },400);
         return;
       }
-      requestAnimationFrame(desc);
+      frameRef.current=requestAnimationFrame(desc);
     };
     desc();
   };
@@ -1420,51 +1416,24 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
   const _t4=themeOf(planet.id);
   return (
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",background:`linear-gradient(180deg, ${_t4.sky.join(", ")})` }}
-      onClick={phase==="landing"?attemptLand:undefined}
-      onTouchStart={phase==="landing"?(e)=>{e.preventDefault();attemptLand();}:undefined}>
-      <ScrollingStars speed={descend>0?0.4:1.2} density={1.6} tint={_t4.star}/>
-
-      {/* Distant planet emoji — fades out as we approach surface */}
-      <div style={{ position:"absolute",top:40+descend*60,left:"50%",transform:`translateX(-50%) scale(${1+descend*0.5})`,fontSize:64,filter:`drop-shadow(0 0 ${24+descend*30}px ${planet.color})`,opacity:Math.max(0,1-descend*1.6),zIndex:2,transition:"none" }}>{planet.emoji}</div>
-
-      {/* Procedural planet surface rises into view as we descend */}
-      <PlanetSurface planetId={planet.id} reveal={descend}/>
-
-      {/* Landing smoke when descending */}
-      {descend>0.3 && <SmokePlume x={ROCKET_SCREEN_X} y={ROCKET_SCREEN_Y+30} intensity={2} spread={1.8} big/>}
-
-      {/* Rocket — lowers toward planet on landing */}
-      <div style={{ position:"absolute",left:ROCKET_SCREEN_X,top:ROCKET_SCREEN_Y-58 - descend*60,transform:`translateX(-50%) scale(${1-descend*0.3})`,zIndex:8 }}>
-        <RocketImg rocket={rocket} wear={wear} height={130} glow={14}/>
+      >
+      <FlightArt planet={planet} landing/>
+      {descend>0.65 && <SmokePlume x={GW/2} y={482} intensity={1} spread={1.3}/>}
+      <div style={{position:"absolute",inset:"60px 0 0",zIndex:5}} onClick={attemptLand}>
+        <div style={{position:"absolute",top:172+121*(1-(1-descend)**2),width:"100%",display:"flex",justifyContent:"center"}}>
+          <RocketImg rocket={rocket} wear={wear} height={127} glow={8} thrust={phase==="landing"&&descend<1?"brake":null}/>
+        </div>
+        <div style={{position:"absolute",top:125,right:26,color:"#fff",fontSize:14}}>高度　{Math.round(32*(1-descend)**2)} m</div>
+        {!result&&<div className="flightConsole">
+          {phase==="intro"?<button onClick={beginLanding}>開始降落 〉</button>:<>
+            <div style={{position:"relative",height:12,margin:"0 15px 12px",borderBottom:"2px solid #fff",background:"repeating-linear-gradient(90deg,#fff9 0 1px,transparent 1px 5%)"}}>
+              <div style={{position:"absolute",left:ZONE_MIN+"%",width:ZONE_HALF*2+"%",height:12,background:"#32e6a5aa",boxShadow:"0 0 13px #39eab8"}}/>
+              <div style={{position:"absolute",left:marker+"%",width:3,height:29,top:-9,background:inZoneNow?"#aaffcc":"#fff"}}/>
+            </div>
+            <button onClick={attemptLand}>對準綠區，點擊著陸</button>
+          </>}
+        </div>}
       </div>
-
-      {/* INTRO */}
-      {phase==="intro" && (
-        <div style={{ position:"absolute",bottom:90,left:20,right:20,zIndex:15,textAlign:"center" }}>
-          <div style={{ fontSize:13,color:planet.color,fontWeight:700,letterSpacing:1,marginBottom:6,fontFamily:"monospace" }}>{stageName||`即將進入 ${planet.name} 軌道`}</div>
-          <div style={{ fontSize:11,color:C.inkDim,marginBottom:16 }}>準備執行精準著陸程序</div>
-          <button onClick={beginLanding} style={{ width:"100%",height:58,background:`linear-gradient(135deg,${C.amber},${C.amberGlow})`,border:"none",borderRadius:14,color:"#000",fontSize:14,fontWeight:800,cursor:"pointer",letterSpacing:1,fontFamily:"monospace",boxShadow:`0 0 22px rgba(245,166,35,0.4)` }}>
-            🔥 點火進入
-          </button>
-        </div>
-      )}
-
-      {/* LANDING — sweeping marker, tap to land */}
-      {phase==="landing" && !doneRef.current && (
-        <div style={{ position:"absolute",bottom:90,left:20,right:20,zIndex:15 }}>
-          <div style={{ fontSize:12,color:C.inkDim,textAlign:"center",marginBottom:12,fontFamily:"monospace",letterSpacing:1 }}>指針進入綠色區間時點擊著陸</div>
-          <div style={{ position:"relative",height:20,background:"rgba(255,255,255,0.06)",borderRadius:10,overflow:"hidden",marginBottom:14 }}>
-            {/* green zone */}
-            <div style={{ position:"absolute",left:`${ZONE_MIN}%`,width:`${ZONE_MAX-ZONE_MIN}%`,height:"100%",background:"rgba(52,211,153,0.3)" }}/>
-            {/* marker */}
-            <div style={{ position:"absolute",left:`${marker}%`,top:0,bottom:0,width:5,background:inZoneNow?C.green:C.amber,borderRadius:3,transform:"translateX(-50%)",boxShadow:inZoneNow?`0 0 10px ${C.green}`:`0 0 6px ${C.amber}` }}/>
-          </div>
-          <button onClick={attemptLand} onTouchStart={e=>{e.preventDefault();attemptLand();}}
-            style={{ width:"100%",height:58,background:inZoneNow?`linear-gradient(135deg,${C.green},#047857)`:`linear-gradient(135deg,${C.red},#B71C1C)`,border:"none",borderRadius:14,color:"white",fontSize:15,fontWeight:800,cursor:"pointer",letterSpacing:2,fontFamily:"monospace",boxShadow:inZoneNow?`0 0 18px ${C.green}88`:"none" }}>
-            著陸！
-          </button>
-        </div>
-      )}
 
       {/* Result flash */}
       {result && (
@@ -1634,97 +1603,68 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
   const [phase,setPhase]=useState("wait"), [lanes,setLanes]=useState([]), [windowOpen,setWindowOpen]=useState(false), [flash,setFlash]=useState(false);
   const phaseRef=useRef("wait"), lanesRef=useRef([]), nextId=useRef(0), slideRef=useRef(null), windowRef=useRef(false);
   const lightningActiveRef=useRef(false);
+  const finish=useRef(null);
+  const clearLane=l=>Math.abs(l.gapCenter+l.offset-GW/2)<l.gapW/2+14;
 
   useEffect(()=>{
     Music.play("prelaunch");
     // ONE cloud lane. Difficulty = cloud speed (scales with planet), not count.
     const count=1;
     lanesRef.current=Array.from({length:count},(_,i)=>makeLaneSimple(nextId.current++,planet.id,deficit));
+    lanesRef.current.forEach(l=>{l.laneY=168;});
     // 道具：精準導引 → 缺口加寬 40%
     if(activeItem==="widen") lanesRef.current=lanesRef.current.map(l=>({...l,gapW:Math.min(GW*0.7,l.gapW*1.4)}));
     // 道具：天氣雷達 → 雲速降低 50%
     if(activeItem==="radar") lanesRef.current=lanesRef.current.map(l=>({...l,spd:l.spd*0.5}));
     setLanes([...lanesRef.current]);
     const clk=makeFrameClock();
-    const slide=()=>{ const k=clk(); if(!pausedRef?.current){ lanesRef.current=lanesRef.current.map(l=>{ let off=l.offset+l.spd*k; const past=l.fromLeft?off>GW+20:off<-GW-20; if(past)off=l.fromLeft?-GW:GW; return{...l,offset:off}; }); } const all=lanesRef.current.every(l=>{ const g=l.gapCenter+l.offset; return Math.abs(g-GW/2)<l.gapW/2-10; }); if(all&&!windowRef.current){ windowRef.current=true; SFX.windowOpen(); } if(!all) windowRef.current=false; setWindowOpen(all); setLanes([...lanesRef.current]); slideRef.current=requestAnimationFrame(slide); };
+    const slide=()=>{ const k=clk(); if(!pausedRef?.current){ lanesRef.current=lanesRef.current.map(l=>{ let off=l.offset+l.spd*k; const past=l.fromLeft?off>GW+20:off<-GW-20; if(past)off=l.fromLeft?-GW:GW; return{...l,offset:off}; }); } const all=lanesRef.current.every(clearLane)&&(!lightningActiveRef.current||activeItem==="lightning"); if(all&&!windowRef.current){ windowRef.current=true; SFX.windowOpen(); } if(!all) windowRef.current=false; setWindowOpen(all); setLanes([...lanesRef.current]); slideRef.current=requestAnimationFrame(slide); };
     slideRef.current=requestAnimationFrame(slide);
-    return()=>{ cancelAnimationFrame(slideRef.current); };
+    return()=>{ cancelAnimationFrame(slideRef.current); clearTimeout(finish.current); };
   },[]);
 
   // You can ALWAYS launch. If the path is blocked, you crash and fail.
   const handleLaunch=()=>{
-    if(phaseRef.current!=="wait")return;
+    if(phaseRef.current!=="wait"||pausedRef?.current||!lanesRef.current.length)return;
     // Is the center blocked by any obstacle right now?
     let blocked=null;
-    for(const l of lanesRef.current){ const g=l.gapCenter+l.offset; if(!((GW/2+14)>(g-l.gapW/2)&&(GW/2-14)<(g+l.gapW/2))){ blocked=l; break; } }
+    blocked=lanesRef.current.find(l=>!clearLane(l));
+    if(!blocked&&lightningActiveRef.current&&activeItem!=="lightning")blocked={type:"lightning"};
     if(blocked){
       // Launched into an obstacle — crash and fail the stage.
       cancelAnimationFrame(slideRef.current);
       if(blocked.type==="lightning"){ SFX.lightning(); } else { SFX.cloudHit(); }
       setFlash(true);
       phaseRef.current="crashed"; setPhase("crashed");
-      setTimeout(()=>{ Music.fadeOut(0.6); onFail&&onFail({reason:blocked.type==="lightning"?"遭雷擊":"撞上雲層"}); },900);
+      finish.current=setTimeout(()=>{ Music.fadeOut(0.6); onFail&&onFail({reason:blocked.type==="lightning"?"遭雷擊":"撞上雲層"}); },900);
       return;
     }
     // Clear path — launch!
     cancelAnimationFrame(slideRef.current);
     SFX.ignition();
     phaseRef.current="igniting"; setPhase("igniting");
-    setTimeout(()=>{ Music.fadeOut(0.6); onComplete({result:"success",score:300}); },1900);
+    finish.current=setTimeout(()=>{ Music.fadeOut(0.6); onComplete({result:"success",score:300}); },1900);
   };
 
   return (
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",background:"#010407",userSelect:"none",fontFamily:"system-ui" }}>
       {flash&&<div style={{ position:"absolute",inset:0,background:"rgba(255,220,30,0.45)",zIndex:99,pointerEvents:"none" }}/>}
-      <StarsBg density={.7}/>
-      <div style={{ position:"absolute",top:14,left:"50%",transform:"translateX(-50%)",display:"flex",flexDirection:"column",alignItems:"center",zIndex:5 }}>
-        <div style={{ fontSize:32,filter:`drop-shadow(0 0 12px ${planet.color})` }}>{planet.emoji}</div>
-        <div style={{ fontSize:9,color:planet.color,fontWeight:700,letterSpacing:2,marginTop:2,fontFamily:"monospace" }}>{planet.name.toUpperCase()}</div>
-      </div>
-      <svg style={{ position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none" }}><line x1={GW/2} y1={75} x2={GW/2} y2={GH-140} stroke="rgba(245,166,35,0.09)" strokeWidth={1} strokeDasharray="3 8"/></svg>
-      {windowOpen&&phase==="wait"&&<div style={{ position:"absolute",top:"35%",left:"50%",transform:"translateX(-50%)",background:"rgba(52,211,153,0.12)",border:"1px solid rgba(52,211,153,0.38)",borderRadius:20,padding:"5px 16px",zIndex:10,fontSize:11,fontWeight:700,color:C.green,whiteSpace:"nowrap",letterSpacing:1,fontFamily:"monospace" }}>◉ 發射窗口開啟</div>}
+      <FlightArt planet={planet} />
+      <div style={{position:"absolute",top:55,left:"50%",height:240,borderLeft:"2px dashed "+(windowOpen?"#78ffd4":"#fff7")}}/>
       {phase==="wait"&&lanes.map(l=>{ const gl=Math.max(0,l.gapCenter+l.offset-l.gapW/2),gr=Math.min(GW,l.gapCenter+l.offset+l.gapW/2); if(l.type==="lightning")return null; return <CloudStrip key={l.id} screenY={l.laneY} gapLeft={gl} gapRight={gr} planetId={planet.id}/>; })}
       {/* 閃電：planet>=4 才出現，隨機閃現，按發射時若活躍則中雷 */}
       {planet.id>=4&&phase==="wait"&&<LightningStrip key="charge-lt" screenY={GH*0.38} onHit={a=>{ lightningActiveRef.current=a; }}/>}
-      {phase==="wait"&&<div style={{ position:"absolute",left:GW/2,top:GH-200,transform:"translateX(-50%)",zIndex:8 }}>
-        <RocketImg rocket={rocket} wear={wear} height={120} glow={windowOpen?16:6}/>
+
+      <style>{'@keyframes ascent7{from{transform:translateY(0)}to{transform:translateY(-640px)}}'}</style>
+      {phase!=="crashed"&&<div style={{position:"absolute",top:297,left:0,width:GW,zIndex:6,display:"flex",justifyContent:"center",animation:phase==="igniting"?"ascent7 1.65s cubic-bezier(.55,0,.85,.55) forwards":"none"}}>
+        <RocketImg rocket={rocket} wear={wear} height={192} glow={windowOpen?12:5} thrust={phase==="igniting"?"boost":null}/>
       </div>}
-      {phase==="igniting"&&<><SmokePlume x={GW/2} y={GH-144} intensity={3} spread={2.5} big/><div style={{ position:"absolute",inset:0,zIndex:22,pointerEvents:"none" }}><div style={{ position:"absolute",left:GW/2-40,top:GH-144,width:80,height:60,background:"radial-gradient(ellipse at top, rgba(255,180,40,0.7) 0%, transparent 70%)",filter:"blur(6px)" }}/><div style={{ position:"absolute",left:GW/2,top:GH-200,transform:"translateX(-50%)" }}><RocketImg rocket={rocket} wear={wear} height={120} glow={20}/></div><div style={{ position:"absolute",bottom:90,left:"50%",transform:"translateX(-50%)",fontSize:14,color:C.amber,fontFamily:"monospace",letterSpacing:2,whiteSpace:"nowrap" }}>IGNITION SEQUENCE...</div></div></>}
-      <div style={{ position:"absolute",bottom:0,width:"100%",height:92,background:"linear-gradient(180deg,#0D3321,#061A0F)",borderTop:"2px solid rgba(52,180,80,0.55)",zIndex:6 }}><div style={{ textAlign:"center",paddingTop:10,fontSize:9,color:"rgba(80,180,100,0.5)",letterSpacing:2,fontFamily:"monospace" }}>T-MINUS LAUNCH COMPLEX</div></div>
-      <div style={{ position:"absolute",top:0,left:0,right:0,padding:"8px 16px",background:"linear-gradient(180deg,rgba(0,0,0,0.5),transparent)",display:"flex",alignItems:"center",gap:10,zIndex:15 }}>
-        <button onClick={()=>{ Music.stop(); onBack(); }} style={{ background:"none",border:"none",color:"rgba(255,255,255,0.45)",fontSize:20,cursor:"pointer",padding:0 }}>←</button>
-        <div style={{ flex:1 }}>
-          <div style={{ display:"flex",gap:3,marginBottom:4 }}>
-            {Array.from({length:totalStages},(_,i)=>(
-              <div key={i} style={{ flex:1,height:3,borderRadius:2,background:i<stageIndex?(results[i]?.failed?"rgba(224,83,59,0.8)":"rgba(52,211,153,0.7)"):i===stageIndex?C.amber:"rgba(255,255,255,0.12)" }}/>
-            ))}
-          </div>
-          {stageName&&<div style={{ fontSize:11,color:C.ink,fontWeight:700 }}>{stageName}</div>}
-        </div>
-        <div style={{ fontSize:9,color:"rgba(255,255,255,0.3)",fontFamily:"monospace",whiteSpace:"nowrap" }}>{planet.emoji} {stageIndex+1}/{totalStages}</div>
-      </div>
-      {/* old top bar removed */}
-      {false&&(
-        <div style={{ position:"absolute",top:0,left:0,right:0,padding:"8px 16px",zIndex:15 }}>
-          <div>T-MINUS</div>
-        </div>
-      )}
-      {phase==="wait"&&(
-        <>
-          <div style={{ position:"absolute",top:GH-262,left:0,right:0,textAlign:"center",zIndex:10,pointerEvents:"none" }}>
-            <div style={{ fontSize:13,color:windowOpen?C.green:C.amber,fontWeight:700,fontFamily:"monospace",letterSpacing:1 }}>
-              {windowOpen?"◉ 路徑淨空 — 安全發射！":"⚠ 雲層擋路 — 發射會撞毀"}
-            </div>
-            <div style={{ fontSize:10,color:"rgba(255,255,255,0.45)",marginTop:4 }}>抓準缺口對準中央再發射，撞到雲就失敗</div>
-          </div>
-          <div style={{ position:"absolute",bottom:16,left:20,right:20,zIndex:10 }}>
-          <div onClick={handleLaunch} onTouchStart={e=>{e.preventDefault();handleLaunch();}}
-            style={{ width:"100%",height:60,background:windowOpen?`linear-gradient(135deg,${C.green},#047857)`:`linear-gradient(135deg,${C.amber},#B8730E)`,border:`1px solid ${windowOpen?"rgba(52,211,153,0.6)":"rgba(245,166,35,0.6)"}`,borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:15,fontWeight:800,color:"white",letterSpacing:2,fontFamily:"monospace",userSelect:"none",WebkitUserSelect:"none",boxShadow:windowOpen?`0 0 22px ${C.green}66`:`0 0 14px ${C.amber}44` }}>
-            🚀 發射
-          </div>
-          </div>
-        </>
-      )}
+      {phase==="igniting" && <SmokePlume x={GW/2} y={494} intensity={3} spread={2.5} big/>}
+      <StageHUD {...{stageIndex,totalStages,planet,onBack,stageName}} score={0}/>
+      {phase==="wait"&&<div className="flightConsole">
+        <div style={{color:windowOpen?"#7affd6":"#ffd698"}}>{windowOpen?"航道淨空":"等待雲層缺口移至中央"}</div>
+        <button onClick={handleLaunch}>點火升空 〉</button>
+      </div>}
     </div>
   );
 }
@@ -1922,7 +1862,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
   // 道具提示按鈕（右下角，有道具時顯示）
   const itemHintBtn = (!showItemPicker && applicableItems.length>0 && !activeItem && !showResult && !failBanner) ? (
     <button onClick={()=>{ SFX.uiTap(); setShowItemPicker(true); setPausedSync(true); }}
-      style={{ position:"absolute",bottom:60,right:12,zIndex:35,background:"rgba(0,0,0,0.7)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:12,padding:"6px 10px",cursor:"pointer",display:"flex",alignItems:"center",gap:6 }}>
+      style={{ position:"absolute",bottom:145,right:12,zIndex:35,background:"rgba(0,0,0,0.7)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:12,padding:"6px 10px",cursor:"pointer",display:"flex",alignItems:"center",gap:6 }}>
       <span style={{ fontSize:16 }}>🎒</span>
       <span style={{ fontSize:10,color:"rgba(255,255,255,0.6)",fontFamily:"monospace" }}>{itemCount}</span>
     </button>
@@ -1932,7 +1872,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
   const activeItemBadge = activeItem ? (()=>{
     const it = ITEMS.find(i=>i.id===activeItem);
     return it ? (
-      <div style={{ position:"absolute",bottom:60,right:12,zIndex:35,background:`${it.color}22`,border:`1px solid ${it.color}55`,borderRadius:12,padding:"6px 10px",display:"flex",alignItems:"center",gap:6 }}>
+      <div style={{ position:"absolute",bottom:145,right:12,zIndex:35,background:`${it.color}22`,border:`1px solid ${it.color}55`,borderRadius:12,padding:"6px 10px",display:"flex",alignItems:"center",gap:6 }}>
         <img src={it.img} alt={it.name} style={{ width:16,height:16,objectFit:"contain" }}/>
         <span style={{ fontSize:10,color:it.color,fontFamily:"monospace" }}>{it.name} 生效中</span>
       </div>
@@ -2002,7 +1942,7 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
         <div style={{letterSpacing:9,fontSize:13}}>火箭倒數</div>
         <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
           <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
-          <RocketImg rocket={rocket} wear={wear} height={266} glow={9}/>
+          <RocketImg rocket={rocket} wear={wear} thrust={null} height={266} glow={9}/>
           <button aria-label="下一艘火箭" disabled={!canNext} onClick={()=>onSelectRocket?.(rocketId+1)}>›</button>
         </div>
         <div style={{position:"relative"}}>
@@ -2186,7 +2126,7 @@ function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuy
     </section>:<section>
       <div className="models">
         <button aria-label="上一型" disabled={model===0} onClick={()=>switchTo(setModel,model-1)}>‹</button>
-        <RocketImg rocket={rocket} wear={wear} height={334} glow={6}/>
+        <RocketImg rocket={rocket} wear={wear} thrust={null} height={334} glow={6}/>
         <button aria-label="下一型" disabled={model===last} onClick={()=>switchTo(setModel,model+1)}>›</button>
       </div>
       <h2>{rocket.name}</h2>

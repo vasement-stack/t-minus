@@ -54,3 +54,22 @@ test('inventory preserves other items and stops at capacity',()=>{
   expect(screen.getByText(/準備發射/)).toBeTruthy();
 });
 beforeEach(()=>localStorage.clear());
+
+test('launch control and new rocket asset',()=>{
+  render(<App/>);
+  expect(screen.getByAltText('T-1 曙光').getAttribute('src')).toBe('/assets/ship7-0.webp');
+  fireEvent.click(screen.getByText(/準備發射/));
+  fireEvent.click(document.querySelector('.go'));
+  fireEvent.click(screen.getByText(/點火升空/));
+  expect(screen.queryByText(/點火升空/)).toBeNull();
+});
+test('Mars landing accepts one timing input',()=>{
+  localStorage.setItem('tminus_save_v1',JSON.stringify({rocketId:1,maxRocket:1,planetProgress:{0:150}}));
+  render(<App/>);
+  fireEvent.click(screen.getByText(/準備發射/));
+  fireEvent.click(document.querySelector('.go'));
+  fireEvent.click(screen.getByText(/開始降落/));
+  fireEvent.click(screen.getByText(/對準綠區/));
+  expect(screen.getByText('粗糙著陸')).toBeTruthy();
+  expect(screen.queryByText(/對準綠區/)).toBeNull();
+});
