@@ -2,6 +2,7 @@
 // Copy audio.js to src/audio.js first, then use this as src/App.js
 
 import { useState, useEffect, useRef, createContext, useContext } from "react";
+import { MarsField, FIELD_TASKS, FIELD_HELP } from "./MarsField";
 import { SFX, Music, initAudio } from "./audio";
 import { uploadSurvivalScore, getSurvivalLeaderboard, uploadMissionScore, getMissionLeaderboard } from "./firebase";
 
@@ -40,12 +41,18 @@ const ROCKETS = [
   { id:4, name:"T-5 永恆", aspect:0.443, color:"#2DD4BF", cost:35200, osc:0.048 },
 ];
 
-function RocketImg({rocket,height=120,glow=0,tilt=0,wear=0,style={},thrust="cruise"}){
+function RocketImg({rocket,height=120,glow=0,tilt=0,wear=0,style={},thrust="cruise",site=null}){
   const src="/assets/ship7-"+rocket.id+".webp";
   const boost=thrust==="boost";
+  const hangar=site==="hangar", warm=site==="launch";
+  const mask={maskImage:"url("+src+")",maskSize:"100% 100%",WebkitMaskImage:"url("+src+")",WebkitMaskSize:"100% 100%"};
+  const tint=warm?"#ffad59":"#ffcd91";
   return <div style={{position:"relative",height,width:height*rocket.aspect,pointerEvents:"none",transform:"rotate("+tilt+"deg)",...style}}>
+    {site&&<div style={{position:"absolute",bottom:"-4%",left:"-40%",width:"180%",height:"10%",background:"radial-gradient(ellipse,#030711df,transparent 67%)",filter:"blur(2px)"}}/>}
+    {boost&&<div style={{position:"absolute",left:"-60%",width:"220%",height:"85%",top:"68%",background:"radial-gradient(ellipse,#fff7c3,#ff8514aa 22%,transparent 68%)",mixBlendMode:"screen"}}/>}
     {thrust&&<div style={{position:"absolute",left:"37%",top:"97%",width:"26%",height:boost?"75%":thrust==="brake"?"23%":"36%",background:boost?"linear-gradient(white,#ffd87d,#ff6417,transparent)":"linear-gradient(white,#55cfff,transparent)",clipPath:"polygon(0 0,100% 0,50% 100%)"}}/>}
-    <img src={src} alt={rocket.name} draggable={false} style={{width:"100%",height:"100%",filter:"brightness("+(1-wear*.12)+") drop-shadow(0 0 "+glow+"px "+rocket.color+"88)"}}/>
+    <img src={src} alt={rocket.name} draggable={false} style={{width:"100%",height:"100%",filter:site?"brightness("+(0.82-wear*.10)+") saturate(.74) contrast(.94) drop-shadow(1px 0 2px "+tint+"99)":"brightness("+(1-wear*.12)+") drop-shadow(0 0 "+glow+"px "+rocket.color+"88)"}}/>
+    {site&&<div style={{...mask,position:"absolute",inset:0,background:"linear-gradient(90deg,#13274999,transparent 48%,"+tint+"80),linear-gradient(0deg,"+(boost?"#fff194":warm?"#fc8b3988":hangar?"#ffac5155":"#ffa24688")+",transparent 40%,#203e6744)"}}/>}
     {wear>0&&<div style={{position:"absolute",inset:0,maskImage:"url("+src+")",maskSize:"100% 100%",WebkitMaskImage:"url("+src+")",WebkitMaskSize:"100% 100%",
       background:["radial-gradient(ellipse at 68% 72%,#160e09ed,transparent 18%)","radial-gradient(ellipse at 33% 49%,#ff9039 1%,#210f06 3%,transparent 20%)","radial-gradient(ellipse at 58% 27%,#ffa549 1%,#311808 4%,transparent 23%)"].slice(0,wear).join(",")}}/>}
   </div>;
@@ -768,7 +775,7 @@ function CloudStrip({ screenY, gapLeft, gapRight, opacity=1, planetId=0 }) {
   const all=[...left,...right];
   const cy=H/2;
   return (
-    <div style={{ position:"absolute",top:screenY-H/2,left:0,width:GW,height:H,pointerEvents:"none",opacity,overflow:"visible" }}>
+    <div style={{ position:"absolute",top:screenY-H/2,left:0,width:GW,height:H,pointerEvents:"none",opacity,overflow:"visible",filter:planetId===0?"brightness(.79) sepia(.24) contrast(.92)":undefined }}>
       {/* 卡通雲圖（跟火箭、背景同風格），位置與碰撞範圍維持原本的雲團排法 */}
       {all.map(p=>{ const w=p.r*2.7; return (
         <img key={p.key} src={p.img} alt="" draggable={false}
@@ -1465,6 +1472,7 @@ function StageReady({ stage, children }) {
   if(stage.type==="tap"){
     const kind=tapKindFor(stage.name||""), ctx=TAP_CONTEXTS[kind]||{};
     title=ctx.verb||"連點！"; hint=ctx.hint||"點越快越好，停手進度會往下掉"; img=TAP_SUBJECT_IMG[kind]||null;
+    if(FIELD_TASKS[stage.name]){title=stage.name;hint=FIELD_HELP[FIELD_TASKS[stage.name]];img=null;}
   } else {
     const d=dodgeTextFor(stage.name||""); title=d.title; hint=d.hint;
   }
@@ -1655,10 +1663,12 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
       {/* 閃電：planet>=4 才出現，隨機閃現，按發射時若活躍則中雷 */}
       {planet.id>=4&&phase==="wait"&&<LightningStrip key="charge-lt" screenY={GH*0.38} onHit={a=>{ lightningActiveRef.current=a; }}/>}
 
+      {planet.id===0&&phase==="wait"&&<div style={{position:"absolute",top:490,left:136,width:118,height:69,background:"linear-gradient(#170e11da,transparent)",clipPath:"polygon(29% 0,71% 0,98% 100%,2% 100%)",filter:"blur(5px)",opacity:.7}}/>}
       <style>{'@keyframes ascent7{from{transform:translateY(0)}to{transform:translateY(-640px)}}'}</style>
-      {phase!=="crashed"&&<div style={{position:"absolute",top:297,left:0,width:GW,zIndex:6,display:"flex",justifyContent:"center",animation:phase==="igniting"?"ascent7 1.65s cubic-bezier(.55,0,.85,.55) forwards":"none"}}>
-        <RocketImg rocket={rocket} wear={wear} height={192} glow={windowOpen?12:5} thrust={phase==="igniting"?"boost":null}/>
+      {phase!=="crashed"&&<div style={{position:"absolute",top:planet.id===0?309:297,left:0,width:GW,zIndex:6,display:"flex",justifyContent:"center",animation:phase==="igniting"?"ascent7 1.65s cubic-bezier(.55,0,.85,.55) forwards":"none"}}>
+        <RocketImg rocket={rocket} wear={wear} site={planet.id===0?"launch":null} height={192} glow={windowOpen?12:5} thrust={phase==="igniting"?"boost":null}/>
       </div>}
+      {planet.id===0&&<div style={{position:"absolute",left:0,right:0,top:453,height:100,zIndex:7,pointerEvents:"none",background:phase==="igniting"?"radial-gradient(ellipse,#fffccbdb,#ff9d40aa 18%,transparent 64%)":"radial-gradient(ellipse,#ffbc7420,transparent 58%)"}}/>}
       {phase==="igniting" && <SmokePlume x={GW/2} y={494} intensity={3} spread={2.5} big/>}
       <StageHUD {...{stageIndex,totalStages,planet,onBack,stageName}} score={0}/>
       {phase==="wait"&&<div className="flightConsole">
@@ -1825,6 +1835,7 @@ function Mission({ planet, rocket, wear=0, inventory={}, onUseItem, onFinish, on
 
   // Route by engine type
   const StageEl =
+    planet.id===1 && FIELD_TASKS[stage.name] ? <MarsField key={k} {...p} Hud={StageHUD} kind={FIELD_TASKS[stage.name]}/> :
     stage.type==="charge" ? <ChargeStage key={k} {...p}/> :
     stage.type==="tap"    ? <Stage2_Booster key={k} {...p}/> :
     stage.type==="dodge"  ? <Stage3_Exosphere key={k} {...p}/> :
@@ -1942,7 +1953,7 @@ function Home({ onLaunch, onRnD, onSurvival, onLeaderboard, playerName, funds, r
         <div style={{letterSpacing:9,fontSize:13}}>火箭倒數</div>
         <div style={{position:"relative",margin:"12px 18px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:34}}>
           <button aria-label="上一艘火箭" disabled={!canPrev} onClick={()=>onSelectRocket?.(rocketId-1)}>‹</button>
-          <RocketImg rocket={rocket} wear={wear} thrust={null} height={266} glow={9}/>
+          <RocketImg rocket={rocket} wear={wear} thrust={null} site="base" height={266} glow={9}/>
           <button aria-label="下一艘火箭" disabled={!canNext} onClick={()=>onSelectRocket?.(rocketId+1)}>›</button>
         </div>
         <div style={{position:"relative"}}>
@@ -2126,7 +2137,7 @@ function RnD({ onBack, funds, rocketId, rocketUses={}, onUnlock, onRepair, onBuy
     </section>:<section>
       <div className="models">
         <button aria-label="上一型" disabled={model===0} onClick={()=>switchTo(setModel,model-1)}>‹</button>
-        <RocketImg rocket={rocket} wear={wear} thrust={null} height={334} glow={6}/>
+        <RocketImg rocket={rocket} wear={wear} thrust={null} site="hangar" height={334} glow={6}/>
         <button aria-label="下一型" disabled={model===last} onClick={()=>switchTo(setModel,model+1)}>›</button>
       </div>
       <h2>{rocket.name}</h2>
