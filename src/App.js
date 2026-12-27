@@ -4,7 +4,8 @@
 import { useState, useEffect, useRef, createContext, useContext } from "react";
 import {abilities,pilot,absorb,pulse,recordRun,upgrades,fleetLevel} from "./survival";
 import { MoonBase } from "./MoonBase";
-import { MarsField, FIELD_TASKS, FIELD_HELP } from "./MarsField";
+import {Expedition,scene} from "./Expedition";
+import { MarsField, FIELD_TASKS } from "./MarsField";
 import { SFX, Music, initAudio } from "./audio";
 import { uploadSurvivalScore, getSurvivalLeaderboard, uploadMissionScore, getMissionLeaderboard } from "./firebase";
 
@@ -68,10 +69,10 @@ const WEAR_LABEL=["全新","輕微戰損","中度戰損","嚴重戰損"];
 
 // Each stage: { name, type }. type maps to one of 4 gameplay engines:
 //   "charge" = 蓄力發射 (PreLaunch-style)
-//   "tap"    = 時機/連點 (Booster-style)
+//   "tap"    = 場景互動任務
 //   "dodge"  = 衝刺閃避 (debris-style)
 //   "land"   = 指針著陸 (orbit-style)
-const PLANETS = [
+export const PLANETS = [
   { id:0, name:"月球", emoji:"🌙", color:"#C0C0C0", unlockRocket:0, baseScore:500, stages:[
     { name:"火箭升空", type:"charge" },
     { name:"推進器分離", type:"tap" },
@@ -942,226 +943,6 @@ function Stage1_Atmosphere({ planet, rocket, wear=0, onComplete, onFail, stageIn
   );
 }
 
-// ═══ STAGE 2: Booster tap (drains if idle, separation animation on success) ══
-// ── Tap-stage "context": same fast-tap gameplay, but the on-screen subject,
-// labels and wording change with the task so it reads correctly. ──
-const TAP_CONTEXTS = {
-  thrust:  { kindImg:"thrust",  verb:"瘋狂連點！", meterLabel:"推進燃燒", hint:"燃燒值會一直下降，停手就失敗",   doneLabel:"推進器分離！", c1:"#F5A623", c2:"#E0533B", showRocket:true,  showBoosters:true },
-  drill:   { kindImg:"drill",   verb:"全力鑽探！", meterLabel:"鑽探進度", hint:"鑽頭會卡住，停手就前功盡棄",     doneLabel:"鑽探完成！",   c1:"#C89B5A", c2:"#8A6A35", showRocket:false, showBoosters:false },
-  collect: { kindImg:"collect", verb:"快速採集！", meterLabel:"採集進度", hint:"樣本會流失，停手就採不滿",       doneLabel:"採集完成！",   c1:"#4ECDC4", c2:"#2E9E96", showRocket:false, showBoosters:false },
-  scan:    { kindImg:"scan",    verb:"持續掃描！", meterLabel:"掃描進度", hint:"訊號會中斷，停手就要重來",       doneLabel:"掃描完成！",   c1:"#6AB8FF", c2:"#2E7AD4", showRocket:false, showBoosters:false },
-  repair:  { kindImg:"repair",  verb:"快速搶修！", meterLabel:"修復進度", hint:"系統持續惡化，停手就修不好",     doneLabel:"修復完成！",   c1:"#7ED957", c2:"#3FA535", showRocket:false, showBoosters:false },
-  build:   { kindImg:"build",   verb:"全力建造！", meterLabel:"建造進度", hint:"工程會停擺，停手就蓋不完",       doneLabel:"建造完成！",   c1:"#FFB454", c2:"#D4862E", showRocket:false, showBoosters:false },
-  clean:   { kindImg:"clean",   verb:"快速清理！", meterLabel:"清理進度", hint:"灰塵持續堆積，停手就清不乾淨",   doneLabel:"清理完成！",   c1:"#9AD4E0", c2:"#5A9AAE", showRocket:false, showBoosters:false },
-  charge:  { kindImg:"charge",  verb:"全力供能！", meterLabel:"能量",     hint:"能量會一直流失，停手就充不滿",   doneLabel:"能量充滿！",   c1:"#FFD93D", c2:"#F5A623", showRocket:false, showBoosters:false },
-};
-// Per-task kind. Decided with the user; keyword fallback handles the rest.
-const TAP_TASK_KIND = {
-  // thrust
-  "推進器分離":"thrust", "土星環外圍減速":"thrust", "重力井深淵掙扎":"thrust", "軌道修正偏離":"thrust",
-  // build
-  "建立月球基地":"build",
-  // clean
-  "太陽能板清理":"clean",
-  // charge (energy / heating / shields)
-  "極低溫能源調配":"charge", "太陽能極限充電":"charge", "極寒系統除冰":"charge", "耐熱護盾全開":"charge",
-  // scan / survey (looking, measuring, data)
-  "尋找遠古生命跡象":"scan", "溫室效應調查":"scan", "尋找深海熱泉生命":"scan",
-  "尋找碳氫生命":"scan", "鑽石海洋探測":"scan", "測量太陽耀斑":"scan", "量子數據傳輸":"scan",
-  // drill
-  "地下鑽探水源":"drill", "穿透厚冰層鑽探":"drill",
-  // fix keyword traps
-  "探測器散熱維護":"repair", "高壓鑽石雨收集":"collect",
-};
-// Subject art for each tap-stage kind (you generate these; drop into public/assets/).
-const TAP_SUBJECT_IMG = {
-  drill:"/assets/subj_drill.webp", collect:"/assets/subj_collector.webp", scan:"/assets/subj_scanner.webp",
-  repair:"/assets/subj_wrench.webp", build:"/assets/subj_crane.webp", clean:"/assets/subj_brush.webp",
-  charge:"/assets/subj_battery.webp",
-};
-function tapKindFor(name){
-  if(TAP_TASK_KIND[name]) return TAP_TASK_KIND[name];
-  if(/鑽探|鑽/.test(name)) return "drill";
-  if(/掃描|測量|數據|傳輸|分析|調查|探測|尋找/.test(name)) return "scan";
-  if(/採集|收集/.test(name)) return "collect";
-  if(/清理/.test(name)) return "clean";
-  if(/建立|建造|搭建/.test(name)) return "build";
-  if(/充電|能源/.test(name)) return "charge";
-  if(/修復|維護|散熱/.test(name)) return "repair";
-  return "collect"; // safe default — never a stray rocket
-}
-
-function Stage2_Booster({ planet, rocket, wear=0, underpowered=false, deficit=0, onComplete, onFail, stageName, stageIndex, totalStages, onBack, activeItem=null, pausedRef=null }) {
-  const KIND=tapKindFor(stageName||""), CTX=TAP_CONTEXTS[KIND];
-  const TIME_LIMIT = TEST.on ? 14 : 12; // seconds to reach 100% or the stage fails
-  const [burnPct,setBurnPct]=useState(0), [done,setDone]=useState(false), [shakeX,setShakeX]=useState(0);
-  const [timeLeft,setTimeLeft]=useState(TIME_LIMIT);
-  const [sep,setSep]=useState(0); // 0→1 separation progress for animation
-  const burnRef=useRef(0), drainFrame=useRef(null), shakeRef=useRef(null), doneRef=useRef(false), completedRef=useRef(false), sepStartRef=useRef(null), failedRef=useRef(false), timerRef=useRef(null);
-
-  useEffect(()=>{
-    Music.play("flying");
-    // Burn DRAINS over real time; tap() handles reaching 100% so drain can't block it.
-    let lastT=Date.now();
-    // Each tap +7. With a 12s limit, tps needed to hit 100%: moon 3.5 → sun 6.9.
-    // moon16 mars20 venus24 jupiter28 saturn32 uranus36 neptune/sun 40 (capped).
-    // Underpowered (old rocket on a tougher planet) drains ~30% faster.
-    // Penalty compounds per missing rocket tier: 1 tier ≈ +26% drain, more tiers
-    // stack multiplicatively so a huge mismatch (T1 → Sun) drains faster than any
-    // human can tap. Cap rises with deficit so extreme cases are genuinely unbeatable.
-    const penalty = Math.pow(1.26, deficit);
-    const cap = deficit>=3 ? 80 : deficit>=2 ? 60 : 44;
-    const DRAIN_PER_SEC = TEST.on ? 10 : Math.min(cap, (16 + planet.id*4) * penalty);
-    const loop=()=>{
-      if(pausedRef?.current){ drainFrame.current=requestAnimationFrame(loop); return; }
-      if(!doneRef.current){
-        const now=Date.now();
-        const dt=(now-lastT)/1000; lastT=now;
-        burnRef.current=Math.max(0,burnRef.current-DRAIN_PER_SEC*dt);
-        setBurnPct(burnRef.current);
-      } else {
-        // separation animation, then complete (once)
-        const t=Math.min(1,(Date.now()-sepStartRef.current)/1100);
-        setSep(t);
-        if(t>=1){
-          if(!completedRef.current){ completedRef.current=true; onComplete({burnScore:100,score:420}); }
-          return;
-        }
-      }
-      drainFrame.current=requestAnimationFrame(loop);
-    };
-    drainFrame.current=requestAnimationFrame(loop);
-    shakeRef.current=setInterval(()=>setShakeX((Math.random()-.5)*6),120);
-    // Countdown — must hit 100% before it reaches 0.
-    timerRef.current=setInterval(()=>{
-      setTimeLeft(t=>{
-        if(doneRef.current){ clearInterval(timerRef.current); return t; }
-        if(t<=1){
-          clearInterval(timerRef.current);
-          if(!doneRef.current && !failedRef.current){
-            failedRef.current=true; doneRef.current=true;
-            cancelAnimationFrame(drainFrame.current); clearInterval(shakeRef.current);
-            SFX.cloudHit(); Music.fadeOut(0.5);
-            setTimeout(()=>onFail&&onFail({reason:"未在時限內完成"}),300);
-          }
-          return 0;
-        }
-        SFX.countdownBeep(t<=4); return t-1;
-      });
-    },1000);
-    return()=>{ cancelAnimationFrame(drainFrame.current); clearInterval(shakeRef.current); clearInterval(timerRef.current); };
-  },[]);
-
-  const triggerSeparation=()=>{
-    if(doneRef.current)return;
-    doneRef.current=true; setDone(true); SFX.boosterSeparate();
-    clearInterval(shakeRef.current); clearInterval(timerRef.current);
-    sepStartRef.current=Date.now();
-  };
-
-  const [bump,setBump]=useState(false), bumpTimer=useRef(null);
-  useEffect(()=>()=>clearTimeout(bumpTimer.current),[]);
-  const tap=()=>{
-    if(doneRef.current)return;
-    SFX.boosterTap();
-    setBump(true); clearTimeout(bumpTimer.current); bumpTimer.current=setTimeout(()=>setBump(false),80);
-    burnRef.current=Math.min(100,burnRef.current+(TEST.on?7:7)); setBurnPct(burnRef.current);
-    if(burnRef.current>=100) triggerSeparation(); // check here, before drain can lower it
-  };
-  const touchedRef=useRef(false);
-  const onTouch=(e)=>{ e.preventDefault(); touchedRef.current=true; tap(); };
-  const onClickGuarded=(e)=>{ if(touchedRef.current){ touchedRef.current=false; return; } tap(); };
-
-  const _t2=themeOf(planet.id);
-  return (
-    <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",background:`linear-gradient(180deg, ${_t2.sky.join(", ")})` }} onClick={onClickGuarded} onTouchStart={onTouch}>
-      <ScrollingStars speed={1.6} density={1.1} tint={_t2.star}/>
-
-      {/* Side boosters that separate on success — only for thrust tasks */}
-      {CTX.showBoosters && [-1,1].map(side=>(
-        <div key={side} style={{
-          position:"absolute",
-          left:ROCKET_SCREEN_X + side*(20 + sep*120) + shakeX*(done?0:1),
-          top:ROCKET_SCREEN_Y-40 + sep*sep*200,
-          transform:`translateX(-50%) rotate(${side*sep*55}deg)`,
-          opacity:1-sep*0.7, zIndex:7, transition:"none",
-        }}>
-          <div style={{ width:18,height:68,position:"relative",borderRadius:"9px 9px 5px 5px",
-            background:"linear-gradient(90deg,#3a3f4a 0%,#6e7a8a 18%,#c8d0d8 38%,#e8edf2 50%,#c8d0d8 62%,#6e7a8a 82%,#3a3f4a 100%)",
-            border:"1.5px solid rgba(20,24,32,0.7)",
-            boxShadow:"inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -4px 8px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.4)" }}>
-            {/* 高光條 */}
-            <div style={{ position:"absolute",top:4,left:3,right:3,height:2,borderRadius:1,background:"rgba(255,255,255,0.55)" }}/>
-            {/* 中間暗線（模擬接縫） */}
-            <div style={{ position:"absolute",top:"40%",left:0,right:0,height:1,background:"rgba(0,0,0,0.25)" }}/>
-            {/* 鉚釘感小點 */}
-            <div style={{ position:"absolute",top:10,left:"50%",transform:"translateX(-50%)",width:5,height:5,borderRadius:"50%",background:"linear-gradient(135deg,#8a9ab0,#4a5566)",border:"1px solid rgba(0,0,0,0.4)" }}/>
-            <div style={{ position:"absolute",top:24,left:"50%",transform:"translateX(-50%)",width:5,height:5,borderRadius:"50%",background:"linear-gradient(135deg,#8a9ab0,#4a5566)",border:"1px solid rgba(0,0,0,0.4)" }}/>
-            <div style={{ position:"absolute",top:38,left:"50%",transform:"translateX(-50%)",width:5,height:5,borderRadius:"50%",background:"linear-gradient(135deg,#8a9ab0,#4a5566)",border:"1px solid rgba(0,0,0,0.4)" }}/>
-          </div>
-          {/* booster flame */}
-          {!done&&<div style={{ position:"absolute",bottom:-18,left:"50%",transform:"translateX(-50%)",width:10,height:20,background:"linear-gradient(180deg,#FFD54F,#FF8F00,transparent)",borderRadius:"0 0 50% 50%",filter:"blur(1.5px)" }}/>}
-        </div>
-      ))}
-
-      {/* Separation smoke burst (thrust only) */}
-      {done && CTX.showRocket && <SmokePlume x={ROCKET_SCREEN_X} y={ROCKET_SCREEN_Y+10} intensity={2.5} spread={2.2} big/>}
-      {/* Continuous engine smoke (thrust only) */}
-      {!done && CTX.showRocket && <SmokePlume x={ROCKET_SCREEN_X} y={ROCKET_SCREEN_Y+50} intensity={1} spread={1}/>}
-
-      {/* Main subject: rocket for thrust, big themed emoji otherwise */}
-      {CTX.showRocket ? (
-        <div style={{ position:"absolute",left:ROCKET_SCREEN_X+(done?0:shakeX),top:ROCKET_SCREEN_Y-90 - sep*60,transform:"translateX(-50%)",zIndex:8 }}>
-          <RocketImg rocket={rocket} wear={wear} height={150} glow={done?22:14}/>
-        </div>
-      ) : (
-        <div style={{ position:"absolute",left:ROCKET_SCREEN_X+(done?0:shakeX),top:ROCKET_SCREEN_Y-70,transform:"translateX(-50%)",zIndex:8,textAlign:"center" }}>
-          <img src={TAP_SUBJECT_IMG[KIND]} alt="" draggable={false}
-            style={{ width:130,height:130,objectFit:"contain",filter:"drop-shadow(0 6px 10px rgba(0,0,0,0.45))",transform:`scale(${done?1.2:bump?1.1:1}) translateY(${bump?-6:0}px)`,transition:"transform 0.08s" }}/>
-        </div>
-      )}
-      {/* Burn/work glow under subject（只留給火箭當尾焰） */}
-      {CTX.showRocket && <div style={{ position:"absolute",left:ROCKET_SCREEN_X-30+shakeX,top:ROCKET_SCREEN_Y+30,width:60,height:Math.round(20+burnPct*.6),background:`radial-gradient(ellipse at top, ${CTX.c1}${Math.round((.3+burnPct/200)*99).toString(16).padStart(2,"0")} 0%, transparent 70%)`,filter:"blur(4px)",zIndex:9,pointerEvents:"none" }}/>}
-
-      {/* Progress meter */}
-      {!done && (
-        <div style={{ position:"absolute",left:60,right:60,top:"16%",zIndex:15 }}>
-          <div style={{ display:"flex",justifyContent:"space-between",fontSize:10,color:C.inkDim,marginBottom:6,fontFamily:"monospace",letterSpacing:1 }}>
-            <span>{CTX.meterLabel}</span><span style={{ color:burnPct>60?C.green:burnPct>30?C.amber:C.red }}>{Math.round(burnPct)}%</span>
-          </div>
-          <div style={{ height:16,background:"rgba(255,255,255,0.06)",borderRadius:8,overflow:"hidden",border:"1px solid rgba(255,255,255,0.08)" }}>
-            <div style={{ height:"100%",width:`${burnPct}%`,background:`linear-gradient(90deg,${CTX.c1},${CTX.c2})`,borderRadius:8,boxShadow:`0 0 8px ${CTX.c1}88` }}/>
-          </div>
-          <div style={{ display:"flex",justifyContent:"space-between",fontSize:9,color:"rgba(255,255,255,0.18)",marginTop:4,fontFamily:"monospace" }}>
-            <span>會持續下降</span><span style={{ color:C.inkDim }}>衝到 100% 完成</span>
-          </div>
-        </div>
-      )}
-
-      {/* Countdown — must hit 100% before it runs out */}
-      {!done && (
-        <div style={{ position:"absolute",top:"23%",left:0,right:0,textAlign:"center",zIndex:16 }}>
-          <div style={{ fontSize:9,color:"rgba(255,255,255,0.35)",fontFamily:"monospace",letterSpacing:2 }}>剩餘時間</div>
-          <div style={{ fontSize:34,fontWeight:900,fontFamily:"monospace",lineHeight:1,color:timeLeft<=3?C.red:timeLeft<=5?C.amber:C.ink,filter:timeLeft<=3?`drop-shadow(0 0 10px ${C.red})`:"none" }}>{timeLeft}</div>
-        </div>
-      )}
-
-      {!done && (
-        <div style={{ position:"absolute",bottom:80,left:0,right:0,textAlign:"center",zIndex:15 }}>
-          <div style={{ fontSize:16,fontWeight:700,color:C.ink,marginBottom:4 }}>{CTX.verb}</div>
-          <div style={{ fontSize:11,color:C.inkDim }}>{CTX.hint}</div>
-        </div>
-      )}
-      {done && (
-        <div style={{ position:"absolute",top:"30%",left:0,right:0,textAlign:"center",zIndex:30 }}>
-          <div style={{ fontSize:20,fontWeight:800,color:C.green,letterSpacing:1 }}>{CTX.doneLabel}</div>
-        </div>
-      )}
-      <StageHUD stageIndex={stageIndex} totalStages={totalStages} planet={planet} score={Math.round(burnPct*4)} onBack={onBack} stageName={stageName}/>
-    </div>
-  );
-}
-
 // ── Per-task dodge descriptions so each stage reads correctly (not always "碎片") ──
 const DODGE_TEXT = {
   "漫步月球":         { title:"閃避漂浮月岩",   hint:"滑動操控，避開低重力下漂來的月岩" },
@@ -1299,18 +1080,19 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
 
   const timeColor=timeLeft>7?C.green:timeLeft>3?C.amber:C.red;
   const theme=themeOf(planet.id);
-  const debrisSkin=debrisSkinFor(planet, stageName); // specific task skin > planet default
+  const debrisSkin=debrisSkinFor(planet, stageName);
+  const backdrop=[null,null,1,stageName.includes("深海")?3:null,4,7,7,8][planet.id];
 
   return (
     <div ref={containerRef}
       onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
       onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
       style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",margin:"0 auto",overflow:"hidden",userSelect:"none",fontFamily:"system-ui",cursor:"grab",touchAction:"none",boxSizing:"border-box",background:`linear-gradient(180deg, ${theme.sky.join(", ")})` }}>
-      {planet.id===1?<div style={{position:"absolute",inset:0,background:"linear-gradient(#07101eaf,transparent 32%,#180e1533 64%,#090c19ce),url(/assets/storm7.webp) left center/200% 100%"}}/>:<ScrollingStars speed={3.2} density={1.4} tint={theme.star}/>}
+      {planet.id===1?<div style={{position:"absolute",inset:0,background:"linear-gradient(#07101eaf,transparent 32%,#180e1533 64%,#090c19ce),url(/assets/storm7.webp) left center/200% 100%"}}/>:backdrop!=null?<div style={{position:"absolute",inset:0,background:"linear-gradient(#06142599,#04112175),"+scene(backdrop)}}/>:<ScrollingStars speed={3.2} density={1.4} tint={theme.star}/>}
       {hitFlash&&<div style={{ position:"absolute",inset:0,background:"rgba(239,68,68,0.28)",zIndex:30,pointerEvents:"none" }}/>}
 
       {/* Debris — real obstacle art per planet */}
-      {debris.map(d=>planet.id===1?<Meteor key={d.id} d={d}/> :(
+      {debris.map(d=>planet.id===2&&stageName.includes("硫酸")?<div key={d.id} style={{position:"absolute",left:d.x-d.size/2,top:d.y-d.size/2,width:d.size,height:d.size,borderRadius:"50% 5% 50% 50%",transform:"rotate(-45deg)",boxShadow:"0 0 13px #f5fd6a8c",background:"radial-gradient(circle at 35% 24%,white,#ebf88a 15%,#97a405bd 58%,#ffec85)"}}/>:planet.id===1||planet.id===2?<Meteor key={d.id} d={d}/> :(
         <div key={d.id} style={{ position:"absolute",left:d.x-d.size/2,top:d.y-d.size/2,width:d.size,height:d.size,transform:`rotate(${d.rot}deg)`,zIndex:6,pointerEvents:"none" }}>
           <img src={debrisSkin.img} alt="" draggable={false} style={{ width:"100%",height:"100%",objectFit:"contain",filter:"drop-shadow(0 0 6px rgba(0,0,0,0.4))" }}/>
         </div>
@@ -1347,24 +1129,6 @@ function Stage3_Exosphere({ planet, rocket, wear=0, underpowered=false, deficit=
   );
 }
 
-// Real surface art per planet (rises into view during landing).
-const SURFACE_IMG = {
-  0:"/assets/surface_moon.webp", 1:"/assets/surface_mars.webp", 2:"/assets/surface_venus.webp",
-  3:"/assets/surface_jupiter.webp", 4:"/assets/surface_saturn.webp", 5:"/assets/surface_uranus.webp",
-  6:"/assets/surface_neptune.webp", 7:"/assets/surface_sun.webp",
-};
-function PlanetSurface({ planetId, reveal=0 }) {
-  if(reveal<=0) return null;
-  const img=SURFACE_IMG[planetId]||SURFACE_IMG[0];
-  // Surface slab sits at the bottom and rises up as reveal→1.
-  const slabH=GH*0.5;
-  const top=GH - slabH*reveal*1.1;
-  return (
-    <img src={img} alt="" draggable={false}
-      style={{ position:"absolute",left:"50%",top,transform:"translateX(-50%)",width:GW*1.15,height:"auto",zIndex:3,pointerEvents:"none",filter:"drop-shadow(0 -4px 12px rgba(0,0,0,0.4))" }}/>
-  );
-}
-
 function FlightArt({planet,landing=false}){
   const moon=planet.id===0;
   return <>
@@ -1372,7 +1136,7 @@ function FlightArt({planet,landing=false}){
     {moon&&!landing?<div style={{position:"absolute",inset:0,background:"url(/assets/flight-v7.webp) left center/200% 100% no-repeat"}}/>:<>
       <StarsBg/>
       <div style={{position:"absolute",inset:0,background:"linear-gradient(transparent,"+planet.color+"44)"}}/>
-      {!landing&&<PlanetSurface planetId={planet.id} reveal={0.66}/>}
+      {!landing&&<div style={{position:"absolute",bottom:0,width:390,height:390,background:"url(/assets/terrain8.webp) "+(planet.id%3)*50+"% "+Math.floor(planet.id/3)*50+"% /300% 300%",maskImage:"linear-gradient(transparent,black 45%)"}}/>}
     </>}
   </>;
 }
@@ -1509,9 +1273,9 @@ function Stage4_Orbit({ planet, rocket, wear=0, deficit=0, onComplete, onFail, s
 }
 
 // ═══ Stage ready countdown ═══════════════════════════════════════════════════
-// 連點、閃避這種一進畫面就計時的小關，先給 3 秒看說明，順便把圖片先載好。
+// Field interactions start on first touch. Only dodge stages start automatically.
 function StageReady({ stage, children }) {
-  const needs = stage?.type==="tap" || stage?.type==="dodge";
+  const needs = stage?.type==="dodge";
   const [n,setN]=useState(needs?3:0);
   useEffect(()=>{
     if(n<=0) return;
@@ -1520,21 +1284,12 @@ function StageReady({ stage, children }) {
     return()=>clearTimeout(t);
   },[n]);
   if(n<=0) return children;
-  let title, hint, img=null;
-  if(stage.type==="tap"){
-    const kind=tapKindFor(stage.name||""), ctx=TAP_CONTEXTS[kind]||{};
-    title=ctx.verb||"連點！"; hint=ctx.hint||"點越快越好，停手進度會往下掉"; img=TAP_SUBJECT_IMG[kind]||null;
-    if(stage.name==="建立月球基地"){title=stage.name;hint="滑動清理月岩，拖曳居住艙，再接通電源";img=null;}
-    if(FIELD_TASKS[stage.name]){title=stage.name;hint=FIELD_HELP[FIELD_TASKS[stage.name]];img=null;}
-  } else {
-    const d=dodgeTextFor(stage.name||""); title=d.title; hint=d.hint;
-  }
+  const {title,hint}=dodgeTextFor(stage.name);
   return (
     <div style={{ position:"relative",width:"100%",maxWidth:GW,height:GH,maxHeight:"100%",overflow:"hidden",background:"#05060f",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui",color:C.ink,textAlign:"center",padding:24,boxSizing:"border-box" }}>
       <StarsBg density={1.2}/>
       <div style={{ position:"relative",zIndex:2,display:"flex",flexDirection:"column",alignItems:"center" }}>
         <div style={{ fontSize:12,color:C.inkDim,letterSpacing:2,fontFamily:"monospace",marginBottom:10 }}>{stage.name}</div>
-        {img&&<img src={img} alt="" draggable={false} style={{ width:120,height:120,objectFit:"contain",marginBottom:10 }}/>}
         <div style={{ fontSize:22,fontWeight:800,marginBottom:6 }}>{title}</div>
         <div style={{ fontSize:13,color:C.inkDim,marginBottom:18 }}>{hint}</div>
         <div style={{ fontSize:72,fontWeight:900,color:C.amber,fontFamily:"monospace",lineHeight:1 }}>{n}</div>
@@ -1706,7 +1461,6 @@ function ChargeStage({ planet, rocket, wear=0, deficit=0, inventory, stageName, 
     <div style={{ position:"relative",width:GW,height:GH,maxWidth:"100%",overflow:"hidden",background:"#010407",userSelect:"none",fontFamily:"system-ui" }}>
       {flash&&<div style={{ position:"absolute",inset:0,background:"rgba(255,220,30,0.45)",zIndex:99,pointerEvents:"none" }}/>}
       <FlightArt planet={planet} />
-      <div style={{position:"absolute",top:55,left:"50%",height:240,borderLeft:"2px dashed "+(windowOpen?"#78ffd4":"#fff7")}}/>
       {phase==="wait"&&lanes.map(l=>{ const gl=Math.max(0,l.gapCenter+l.offset-l.gapW/2),gr=Math.min(GW,l.gapCenter+l.offset+l.gapW/2); if(l.type==="lightning")return null; return <CloudStrip key={l.id} screenY={l.laneY} gapLeft={gl} gapRight={gr} planetId={planet.id}/>; })}
       {/* 閃電：planet>=4 才出現，隨機閃現，按發射時若活躍則中雷 */}
       {planet.id>=4&&phase==="wait"&&<LightningStrip key="charge-lt" screenY={GH*0.38} onHit={a=>{ lightningActiveRef.current=a; }}/>}
@@ -1861,7 +1615,7 @@ function Mission({ onAward,progress=0,planet, rocket, wear=0, inventory={}, onUs
   const underpowered = deficit > 0;
   // 當前關卡適用的道具（stage 已定義，可安全使用）
   const applicableItems = ITEMS.filter(it=>{
-    if(stage.name==="建立月球基地")return false;
+    if(stage.type==="tap")return false;
     if(stage.name==="引力彈弓加速"&&it.id==="lightning")return false;
     if(!(inventory[it.id]>0)) return false;
     const types = ITEM_STAGE_TYPES[it.id];
@@ -1889,10 +1643,10 @@ function Mission({ onAward,progress=0,planet, rocket, wear=0, inventory={}, onUs
     stage.name==="引力彈弓加速" ? <Sling key={k} {...p}/> :
     planet.id===1 && FIELD_TASKS[stage.name] ? <MarsField key={k} {...p} Hud={StageHUD} kind={FIELD_TASKS[stage.name]}/> :
     stage.type==="charge" ? <ChargeStage key={k} {...p}/> :
-    stage.type==="tap"    ? <Stage2_Booster key={k} {...p}/> :
+    stage.type==="tap"    ? <Expedition key={k} {...p} Hud={StageHUD} Ship={RocketImg}/> :
     stage.type==="dodge"  ? <Stage3_Exosphere key={k} {...p}/> :
     stage.type==="land"   ? <Stage4_Orbit key={k} {...p}/> :
-    <Stage2_Booster key={k} {...p}/>;
+    null;
   // 道具選擇器（疊在小關畫面上）
   const itemPickerUI = showItemPicker ? (
     <div style={{ position:"absolute",inset:0,zIndex:60,background:"rgba(0,0,0,0.88)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"system-ui" }}>

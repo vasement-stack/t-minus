@@ -1,0 +1,19 @@
+.field11{position:absolute;inset:0;background:#030d18;color:#fff;text-align:center;font:16px system-ui;overflow:hidden}
+.field11 .vista{position:absolute;top:155px;width:390px;height:390px;box-shadow:0 0 100px #41586a77;mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+.field11 .instruments{position:absolute;inset:0;touch-action:none;user-select:none;cursor:crosshair}
+.field11 .instruments>*{position:absolute;pointer-events:none}
+.field11 .readout{top:104px;width:100%;font-size:20px;letter-spacing:3px}
+.field11 canvas{top:155px;left:0}
+.field11 svg{inset:0}
+.field11 .node,.field11 .reticle{transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;width:60px;height:60px;border:2px solid currentColor;box-shadow:0 0 15px currentColor;text-shadow:0 1px 4px #000;font-weight:700}
+.field11 .reticle{width:106px;height:106px;border:1px solid #fff9;box-shadow:inset 0 0 16px #66ceff70;font-size:28px}
+.field11 .heat,.field11 .rail{left:45px;top:470px;width:300px;padding:12px 0;background:#011120b8}
+.field11 .heat div,.field11 .track div{height:4px;background:currentColor}
+.field11 .rail{height:12px;background:linear-gradient(90deg,#030d18ba 33%,#3bdfbfc9 33% 67%,#030d18ba 67%);border-bottom:2px solid #fff9}
+.field11 .rail b{position:absolute;width:4px;height:52px;top:-8px;background:white;box-shadow:0 0 8px #fff}
+.field11 i{width:18px;height:18px;background:#fff8bb;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 17px 6px #ffae25}
+.field11 .scoop{width:96px;height:24px;top:478px;transform:translateX(-50%);border:3px solid var(--signal);border-top:0;border-radius:0 0 60px 60px;box-shadow:0 5px 15px #55cffa}
+.field11 footer{bottom:34px;width:100%;text-shadow:0 1px 4px #000}
+.field11 small{color:var(--signal);letter-spacing:2px}
+.field11 .track{height:4px;width:283px;margin:13px auto 18px;background:#ffffff24;color:var(--signal)}
+.field11 .booster{position:absolute;left:calc(50% - 9px);top:63px;width:18px;height:120px;border-radius:50% 50% 5% 5%;background:linear-gradient(90deg,#494042,#ede5d2,#9a7e61);box-shadow:0 12px 12px #ffba55;transition:transform .42s,opacity .55s}
